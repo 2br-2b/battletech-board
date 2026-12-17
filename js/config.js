@@ -1,0 +1,12 @@
+export const DEFAULT_MAP_WIDTH = 30;
+export const DEFAULT_MAP_HEIGHT = 34;
+export const MIN_MAP_SIZE = 1;
+export const MAX_MAP_SIZE = 60;
+export const MAPSHEET_COLUMNS = 15;
+export const MAPSHEET_ROWS = 17;
+export const MAX_MAP_FILE_BYTES = 1024 * 1024;
+export const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const SEAT_COLORS = ['#0072B2', '#D55E00', '#009E73', '#CC79A7'];
+export const MAX_PIECES_PER_SEAT = 12;
+export const MAX_MARKERS_PER_SEAT = 12;
+export const MOVEMENT_MODIFIERS = Object.freeze({ none: 0, walk: 1, run: 2, jump: 3, prone: 2 });

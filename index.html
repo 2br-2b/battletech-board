@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111923">
+  <title>BattleTech Board</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="game">
+  <header class="topbar">
+    <a class="brand" href="./">BattleTech Board</a>
+    <nav aria-label="Main navigation"><a href="editor.html">Map editor</a><a href="https://github.com/2br-2b/battletech-board" target="_blank" rel="noopener">GitHub</a></nav>
+    <span id="connection-status" role="status">Local board</span>
+  </header>
+  <main>
+    <section class="lobby" aria-labelledby="lobby-title">
+      <h1 id="lobby-title">Classic BattleTech tabletop</h1>
+      <p>A shared board for maps, pieces, markers, measurement, and line of sight. Rules and record sheets stay with the players.</p>
+      <div class="lobby-actions">
+        <button id="host-button" type="button">Host a game</button>
+        <label>Room code <input id="room-code" maxlength="5" autocomplete="off" placeholder="ABCDE"></label>
+        <button id="join-button" type="button">Join</button>
+        <button id="spectate-button" type="button">Spectate</button>
+      </div>
+    </section>
+    <section class="board-layout" aria-label="Game board">
+      <aside class="toolbar" aria-label="Board tools">
+        <button type="button" data-tool="select">Select / move</button>
+        <button type="button" data-tool="measure">Measure</button>
+        <button type="button" data-tool="los">Line of sight</button>
+      </aside>
+      <div class="canvas-wrap"><canvas id="board" aria-label="BattleTech hex board"></canvas></div>
+      <aside class="side-panel" aria-label="Players and legend"><h2>Players</h2><div id="seats"></div><h2>Legend</h2><div id="legend"></div></aside>
+    </section>
+    <output id="toast" aria-live="polite"></output>
+  </main>
+  <script type="module" src="js/main-game.js"></script>
+</body>
+</html>

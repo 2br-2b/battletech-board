@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111923">
+  <title>Map Editor · BattleTech Board</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="editor">
+  <header class="topbar">
+    <a class="brand" href="./">BattleTech Board</a>
+    <nav aria-label="Main navigation"><a href="index.html">Game board</a><a href="https://github.com/2br-2b/battletech-board" target="_blank" rel="noopener">GitHub</a></nav>
+    <span>Map editor</span>
+  </header>
+  <main>
+    <section class="editor-toolbar" aria-label="Map editor tools">
+      <label>Tool <select id="editor-tool"><option value="paint">Paint terrain</option><option value="elevation">Set elevation</option><option value="erase">Erase</option><option value="fill">Fill</option><option value="rectangle">Rectangle fill</option><option value="eyedropper">Eyedropper</option></select></label>
+      <label>Terrain <select id="terrain-type"></select></label>
+      <label>Elevation <select id="elevation"></select></label>
+      <button id="new-map" type="button">New map</button>
+      <button id="save-map" type="button">Save map</button>
+      <label class="file-button">Load map<input id="load-map" type="file" accept=".json,.btmap.json,application/json"></label>
+    </section>
+    <div class="canvas-wrap editor-canvas"><canvas id="board" aria-label="Map editor hex board"></canvas></div>
+    <output id="toast" aria-live="polite"></output>
+  </main>
+  <script type="module" src="js/main-editor.js"></script>
+</body>
+</html>
