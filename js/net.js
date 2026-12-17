@@ -1,0 +1,393 @@
+import { PEER_OPTIONS, ROOM_ALPHABET, SEAT_COLORS } from './config.js';
+import { parseGameText, reduceGame, serializeGame } from './state.js';
+import { isInsideMap } from './hex.js';
+
+const MAX_MESSAGE_BYTES = 256 * 1024;
+const MAX_MESSAGES_PER_SECOND = 60;
+
+function token() {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+}
+
+export function createRoomCode() {
+  const limit = Math.floor(256 / ROOM_ALPHABET.length) * ROOM_ALPHABET.length;
+  let result = '';
+  while (result.length < 5) {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    for (const value of bytes) {
+      if (value < limit) result += ROOM_ALPHABET[value % ROOM_ALPHABET.length];
+      if (result.length === 5) break;
+    }
+  }
+  return result;
+}
+
+function bytesOf(value) {
+  try { return new TextEncoder().encode(JSON.stringify(value)).byteLength; }
+  catch { return Infinity; }
+}
+
+function publicState(state) {
+  const value = JSON.parse(serializeGame(state));
+  for (const seat of value.seats) seat.token = '';
+  return value;
+}
+
+function snapshot(state, role, seat, joinToken, choices = []) {
+  return { type: 'welcome', state: publicState(state), role, seat, token: joinToken, choices };
+}
+
+function setConnected(state, seat, connected, playerName) {
+  return {
+    ...state,
+    seq: state.seq + 1,
+    seats: state.seats.map(item => item.seat === seat
+      ? { ...item, connected, ...(playerName === undefined ? {} : { playerName }) }
+      : item),
+  };
+}
+
+function setSeat(state, seat, playerName, joinToken) {
+  const existing = state.seats.find(item => item.seat === seat);
+  const newSeat = { seat, color: SEAT_COLORS[seat - 1], playerName, token: joinToken, connected: true };
+  if (existing) newSeat.color = existing.color;
+  return {
+    ...state,
+    seq: state.seq + 1,
+    seats: [...state.seats.filter(item => item.seat !== seat), newSeat].sort((a, b) => a.seat - b.seat),
+  };
+}
+
+function freeSeats(state) {
+  return [1, 2, 3, 4].filter(seat => !state.seats.some(item => item.seat === seat && item.token));
+}
+
+function status(callback, value, detail = '') {
+  callback?.(value, detail);
+}
+
+export function createHostNetwork(initialState, callbacks = {}) {
+  const peer = new window.Peer(`btbrd-${initialState.roomCode}`, PEER_OPTIONS);
+  const connections = new Map();
+  let state = initialState;
+  let closed = false;
+  let onState = callbacks.onState;
+
+  function publishState() {
+    onState?.(state);
+  }
+
+  function send(connection, message) {
+    if (connection.open) connection.send(message);
+  }
+
+  function broadcast(message, except = null) {
+    for (const connection of connections.keys()) if (connection !== except) send(connection, message);
+  }
+
+  function broadcastSnapshot() {
+    const stateValue = publicState(state);
+    for (const [connection, details] of connections) {
+      send(connection, { type: 'snapshot', state: stateValue, role: details.role, seat: details.seat });
+    }
+    publishState();
+  }
+
+  function disconnectSeat(seat) {
+    if (!seat || [...connections.values()].some(details => details.seat === seat)) return;
+    if (!state.seats.some(item => item.seat === seat && item.connected)) return;
+    state = setConnected(state, seat, false);
+    broadcastSnapshot();
+  }
+
+  function handleHello(connection, details, message) {
+    details.playerName = String(message.name ?? 'Player').slice(0, 24);
+    const claimed = state.seats.find(item => item.token && item.token === message.token);
+    if (claimed) {
+      details.seat = claimed.seat;
+      details.role = 'seat';
+      for (const [other, otherDetails] of connections) {
+        if (other !== connection && otherDetails.seat === claimed.seat) {
+          connections.delete(other);
+          other.close();
+        }
+      }
+      state = setConnected(state, claimed.seat, true, details.playerName);
+      send(connection, snapshot(state, 'seat', details.seat, claimed.token));
+      broadcastSnapshot();
+      return;
+    }
+    details.role = 'pending';
+    send(connection, snapshot(state, 'pending', null, null, freeSeats(state)));
+  }
+
+  function handleAction(connection, details, action) {
+    if (!details.seat && action.type !== 'playerName') throw new Error('Choose a player seat before making changes.');
+    const request = { ...action };
+    if (['pieceAdd', 'markerAdd', 'playerName'].includes(request.type)) request.seat = details.seat;
+    const actor = { seat: details.seat };
+    state = reduceGame(state, request, actor);
+    const message = { type: 'action', seq: state.seq, action: request, actor };
+    broadcast(message);
+    publishState();
+  }
+
+  function handleDrag(connection, details, message) {
+    const item = [...state.pieces, ...state.markers].find(value => value.id === message.id);
+    if (!item || item.seat !== details.seat || !isInsideMap({ col: message.c, row: message.r }, state.map.width, state.map.height)) return;
+    const drag = { id: item.id, c: message.c, r: message.r, seat: details.seat };
+    callbacks.onDrag?.(drag, connection);
+    broadcast({ type: 'drag', drag }, connection);
+  }
+
+  function handleShare(connection, details, message) {
+    const shared = { ...message, seat: details.seat };
+    callbacks.onToolShare?.(shared, connection);
+    broadcast({ type: 'toolShare', overlay: shared }, connection);
+  }
+
+  function handleMessage(connection, details, message) {
+    if (!message || typeof message !== 'object' || bytesOf(message) > MAX_MESSAGE_BYTES && message.type !== 'hello') return;
+    const now = Date.now();
+    details.messageTimes = details.messageTimes.filter(time => now - time < 1000);
+    details.messageTimes.push(now);
+    if (details.messageTimes.length > MAX_MESSAGES_PER_SECOND) return;
+    try {
+      switch (message.type) {
+        case 'hello': handleHello(connection, details, message); break;
+        case 'seatClaim': {
+          const seat = message.seat;
+          if (!Number.isInteger(seat) || seat < 1 || seat > 4 || !freeSeats(state).includes(seat)) throw new Error('That seat is no longer available.');
+          const joinToken = token();
+          state = setSeat(state, seat, details.playerName || 'Player', joinToken);
+          details.seat = seat;
+          details.role = 'seat';
+          localStorage.setItem(`btbrd.token.${state.roomCode}`, joinToken);
+          send(connection, snapshot(state, 'seat', seat, joinToken));
+          broadcastSnapshot();
+          break;
+        }
+        case 'spectate':
+          details.seat = null;
+          details.role = 'spectator';
+          send(connection, snapshot(state, 'spectator', null, null));
+          break;
+        case 'request': handleAction(connection, details, message.action); break;
+        case 'drag': handleDrag(connection, details, message); break;
+        case 'toolShare': handleShare(connection, details, message.overlay ?? {}); break;
+        case 'toolClear': broadcast({ type: 'toolClear', seat: details.seat }); break;
+        case 'resync': send(connection, { type: 'snapshot', state: publicState(state), role: details.role, seat: details.seat }); break;
+        case 'pong': break;
+        default: break;
+      }
+    } catch (error) {
+      send(connection, { type: 'error', message: error.message });
+    }
+  }
+
+  peer.on('open', () => status(callbacks.onStatus, 'connected', `Host room ${state.roomCode}`));
+  peer.on('error', error => {
+    const message = error.type === 'unavailable-id' ? 'That room code is already in use. Try another code.' : `Peer connection error: ${error.type ?? 'unknown error'}.`;
+    status(callbacks.onStatus, 'error', message);
+  });
+  peer.on('connection', connection => {
+    const details = { seat: null, role: 'pending', playerName: 'Player', messageTimes: [] };
+    connections.set(connection, details);
+    connection.on('data', message => handleMessage(connection, details, message));
+    connection.on('close', () => {
+      connections.delete(connection);
+      disconnectSeat(details.seat);
+    });
+    connection.on('error', error => callbacks.onError?.(error));
+  });
+  peer.on('disconnected', () => {
+    if (!closed) {
+      status(callbacks.onStatus, 'reconnecting', 'Reconnecting to signalling…');
+      peer.reconnect();
+    }
+  });
+  const heartbeat = setInterval(() => broadcast({ type: 'ping', at: Date.now() }), 5000);
+
+  return {
+    getState: () => state,
+    setOnState(callback) { onState = callback; },
+    apply(action) {
+      state = reduceGame(state, action, { host: true, seat: 1 });
+      broadcast({ type: 'action', seq: state.seq, action, actor: { host: true } });
+      publishState();
+      return state;
+    },
+    setTool(overlay) { broadcast({ type: 'toolShare', overlay: { ...overlay, seat: 1 } }); },
+    clearTool() { broadcast({ type: 'toolClear', seat: 1 }); },
+    sendDrag(drag) {
+      if (drag) broadcast({ type: 'drag', drag: { ...drag, seat: 1 } });
+    },
+    releaseSeat(seat) {
+      if (seat === 1) throw new Error('The host seat cannot be released.');
+      const row = state.seats.find(item => item.seat === seat);
+      if (!row) return;
+      for (const [connection, details] of connections) {
+        if (details.seat === seat) {
+          details.seat = null;
+          details.role = 'pending';
+          send(connection, { type: 'seatReleased' });
+        }
+      }
+      state = { ...state, seq: state.seq + 1, seats: state.seats.map(item => item.seat === seat ? { ...item, token: '', connected: false, playerName: '' } : item) };
+      broadcastSnapshot();
+    },
+    kick(seat) {
+      for (const [connection, details] of connections) {
+        if (details.seat === seat) {
+          send(connection, { type: 'kick' });
+          connection.close();
+          connections.delete(connection);
+        }
+      }
+      disconnectSeat(seat);
+    },
+    close() {
+      closed = true;
+      clearInterval(heartbeat);
+      for (const connection of connections.keys()) connection.close();
+      connections.clear();
+      peer.destroy();
+      status(callbacks.onStatus, 'closed', 'Room closed.');
+    },
+  };
+}
+
+export function createClientNetwork(roomCode, name, callbacks = {}) {
+  let peer = null;
+  let connection = null;
+  let role = 'connecting';
+  let seat = null;
+  let state = null;
+  let retryDelay = 500;
+  let retryTimer = null;
+  let closed = false;
+  let pendingHelloToken = '';
+
+  function updateStatus(kind, text) { status(callbacks.onStatus, kind, text); }
+
+  function send(message) {
+    if (connection?.open) connection.send(message);
+  }
+
+  function applySnapshot(message) {
+    const parsed = parseGameText(JSON.stringify(message.state));
+    if (parsed.errors.length) {
+      updateStatus('error', `Received an invalid game snapshot: ${parsed.errors.join(' ')}`);
+      return;
+    }
+    state = parsed.game;
+    if (message.type === 'welcome') {
+      role = message.role;
+      seat = message.seat;
+      if (message.token) {
+        pendingHelloToken = message.token;
+        localStorage.setItem(`btbrd.token.${roomCode}`, message.token);
+      }
+      callbacks.onWelcome?.({ role, seat, choices: message.choices ?? [], state });
+    }
+    callbacks.onState?.(state);
+  }
+
+  function scheduleReconnect() {
+    if (closed || retryTimer) return;
+    updateStatus('reconnecting', 'Host connection lost. Reconnecting…');
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      retryDelay = Math.min(retryDelay * 2, 10000);
+      connectToHost();
+    }, retryDelay);
+  }
+
+  function connectToHost() {
+    if (closed || !peer?.open) return;
+    if (connection?.open) connection.close();
+    updateStatus('connecting', 'Connecting to host…');
+    connection = peer.connect(`btbrd-${roomCode}`, { reliable: true });
+    connection.on('open', () => {
+      retryDelay = 500;
+      send({ type: 'hello', name: String(name || 'Player').slice(0, 24), token: pendingHelloToken || localStorage.getItem(`btbrd.token.${roomCode}`) || null });
+    });
+    connection.on('data', message => {
+      if (!message || typeof message !== 'object') return;
+      if (message.type === 'welcome' || message.type === 'snapshot') {
+        applySnapshot(message);
+        updateStatus(role === 'pending' ? 'choose-seat' : 'connected', role === 'pending' ? 'Choose a seat or spectate.' : `Connected as ${role === 'seat' ? `Seat ${seat}` : 'Spectator'}.`);
+      } else if (message.type === 'action') {
+        if (!state || message.seq !== state.seq + 1) {
+          send({ type: 'resync' });
+          return;
+        }
+        try {
+          state = reduceGame(state, message.action, message.actor);
+          callbacks.onState?.(state);
+        } catch {
+          send({ type: 'resync' });
+        }
+      } else if (message.type === 'drag') callbacks.onDrag?.(message.drag);
+      else if (message.type === 'toolShare') callbacks.onToolShare?.(message.overlay);
+      else if (message.type === 'toolClear') callbacks.onToolClear?.(message.seat);
+      else if (message.type === 'seatReleased') {
+        role = 'pending';
+        seat = null;
+        localStorage.removeItem(`btbrd.token.${roomCode}`);
+        updateStatus('choose-seat', 'Your seat was released. Choose another seat or spectate.');
+        callbacks.onSeatReleased?.();
+      } else if (message.type === 'kick') {
+        updateStatus('host-lost', 'The host removed you from the room.');
+        close();
+      } else if (message.type === 'ping') send({ type: 'pong', at: message.at });
+      else if (message.type === 'error') callbacks.onError?.(message.message);
+    });
+    connection.on('close', scheduleReconnect);
+    connection.on('error', scheduleReconnect);
+  }
+
+  function peerReady() {
+    if (closed) return;
+    if (!peer.open) return;
+    connectToHost();
+  }
+
+  peer = new window.Peer(undefined, PEER_OPTIONS);
+  peer.on('open', peerReady);
+  peer.on('disconnected', () => {
+    updateStatus('reconnecting', 'Reconnecting to signalling…');
+    peer.reconnect();
+  });
+  peer.on('error', error => {
+    updateStatus('error', error.type === 'peer-unavailable' ? 'Room not found or host is offline.' : `Peer connection error: ${error.type ?? 'unknown error'}.`);
+    scheduleReconnect();
+  });
+
+  function close() {
+    closed = true;
+    clearTimeout(retryTimer);
+    retryTimer = null;
+    connection?.close();
+    peer?.destroy();
+  }
+
+  return {
+    getState: () => state,
+    getRole: () => role,
+    getSeat: () => seat,
+    chooseSeat(value) { send({ type: 'seatClaim', seat: value }); },
+    spectate() { send({ type: 'spectate' }); },
+    sendAction(action) {
+      if (role !== 'seat') throw new Error('Choose a seat before making changes.');
+      send({ type: 'request', action });
+    },
+    shareTool(overlay) { send({ type: 'toolShare', overlay }); },
+    clearTool() { send({ type: 'toolClear' }); },
+    sendDrag(drag) { send({ type: 'drag', ...drag }); },
+    close,
+  };
+}
