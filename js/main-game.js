@@ -59,6 +59,8 @@ const placeName = document.querySelector('#place-name');
 const placeDescription = document.querySelector('#place-desc');
 let boardTool = 'select';
 let drag = null;
+let lockedDragStart = null;
+let connectionStale = false;
 let toolEnd = null;
 let scratchMap = null;
 const remoteDrags = new Map();
@@ -71,7 +73,7 @@ function createSeatToken() {
 }
 
 function refreshSeats() {
-  renderSeats(gameState, role === 'host' ? {
+  renderSeats(gameState, connectionStale, role === 'host' ? {
     hostSeat: localSeat,
     onRelease: seat => {
       hostNetwork.releaseSeat(seat);
@@ -297,6 +299,7 @@ function attachGameInput() {
       });
       const actor = currentActor();
       drag = canChange(actor, found.item) ? { kind: found.kind, id: found.item.id, c: found.item.c, r: found.item.r } : null;
+      lockedDragStart = drag ? null : { c: found.item.c, r: found.item.r };
       showPreviews();
     },
     onMove(hex) {
@@ -323,6 +326,8 @@ function attachGameInput() {
         toolEnd = null;
         return;
       }
+      if (lockedDragStart && (hex.col !== lockedDragStart.c || hex.row !== lockedDragStart.r)) showToast('You can only move your own pieces and markers.');
+      lockedDragStart = null;
       const moving = drag;
       drag = null;
       showPreviews();
@@ -377,6 +382,8 @@ function hostCallbacks() {
     ...liveCallbacks(),
     onStatus(kind, message) {
       updateStatus(kind, message);
+      connectionStale = kind === 'reconnecting';
+      if (role !== 'host') refreshSeats();
       if (kind === 'room-unavailable') offerNewRoomCode();
     },
     onError: error => showToast(error.message ?? String(error)),

@@ -12,7 +12,7 @@ export function showToast(message) {
 }
 
 // Clients receive blanked tokens, so a seat counts as taken when it has a player name too.
-export function renderSeats(state, hostControls = null) {
+export function renderSeats(state, stale = false, hostControls = null) {
   const container = document.querySelector('#seats');
   container.replaceChildren();
   for (let seat = 1; seat <= 4; seat += 1) {
@@ -25,7 +25,7 @@ export function renderSeats(state, hostControls = null) {
     color.setAttribute('aria-hidden', 'true');
     const text = document.createElement('span');
     text.textContent = entry
-      ? `Seat ${seat} · ${entry.playerName || 'Reserved'} · ${entry.connected ? 'connected' : 'away'}`
+      ? `Seat ${seat} · ${entry.playerName || 'Reserved'} · ${stale ? 'offline (reconnecting)' : entry.connected ? 'connected' : 'away'}`
       : `Seat ${seat} · available`;
     row.append(color, text);
     if (hostControls && entry) {
