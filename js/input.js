@@ -63,6 +63,7 @@ export function attachBoardInput(canvas, camera, redraw, handlers = {}) {
       const span = Math.hypot(active[0].x - active[1].x, active[0].y - active[1].y);
       camera.zoomAround(center, gesture.scale * span / Math.max(gesture.distance, 1), gesture.world);
     } else if (gesture?.kind === 'pan') {
+      camera.autoFit = false;
       camera.panX = gesture.panX + active[0].x - gesture.point.x;
       camera.panY = gesture.panY + active[0].y - gesture.point.y;
     }

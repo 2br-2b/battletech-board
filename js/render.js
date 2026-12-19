@@ -12,6 +12,8 @@ function makeCamera(bounds) {
     width: 1,
     height: 1,
     scale: 1,
+    // Stays true until the user zooms or pans, so resizes keep re-fitting the board.
+    autoFit: true,
     panX: 0,
     panY: 0,
     centerX: (bounds.left + bounds.right) / 2,
@@ -27,6 +29,7 @@ function makeCamera(bounds) {
       this.panX = point.x - this.width / 2 - (world.x - this.centerX) * next;
       this.panY = point.y - this.height / 2 - (world.y - this.centerY) * next;
       this.scale = next;
+      this.autoFit = false;
     },
   };
 }
@@ -319,7 +322,7 @@ export function initializeBoard(canvas, initialMap = {}) {
     canvas.height = Math.round(rect.height * ratio);
     camera.width = rect.width;
     camera.height = rect.height;
-    if (camera.scale === 1 && camera.panX === 0 && camera.panY === 0) {
+    if (camera.autoFit) {
       camera.scale = Math.min((rect.width - 20) / (bounds.right - bounds.left), (rect.height - 20) / (bounds.bottom - bounds.top), 2);
       camera.scale = Math.max(0.3, camera.scale);
     }
@@ -358,6 +361,7 @@ export function initializeBoard(canvas, initialMap = {}) {
       camera.centerX = (bounds.left + bounds.right) / 2;
       camera.centerY = (bounds.top + bounds.bottom) / 2;
       camera.scale = 1;
+      camera.autoFit = true;
       camera.panX = 0;
       camera.panY = 0;
       cache.clear();
