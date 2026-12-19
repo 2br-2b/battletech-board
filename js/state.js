@@ -1,3 +1,4 @@
+import { DEFAULT_CLIMATE, isClimate } from './climates.js';
 import { MAX_MARKERS_PER_SEAT, MAX_PIECES_PER_SEAT, MOVEMENT_MODIFIERS, ROOM_ALPHABET, SEAT_COLORS } from './config.js';
 import { isInsideMap } from './hex.js';
 import { TERRAIN_CODES } from './terrain.js';
@@ -169,6 +170,12 @@ function setTerrain(state, action, actor) {
   }
 }
 
+function setClimate(state, action, actor) {
+  if (actor?.host !== true) fail('Only the host can change the climate.');
+  if (!isClimate(action.climate)) fail('Climate is not supported.');
+  state.climate = action.climate;
+}
+
 function setBuildingCf(state, action, actor) {
   if (actor?.host !== true) fail('Only the host can edit building CF.');
   const hex = state.map.hexes.get(mapCellKey(action.c, action.r));
@@ -192,7 +199,7 @@ export function createGame(map, roomCode) {
     else hexes.set(key, { ...value });
   }
   return {
-    format: 'btgame', version: SAVE_VERSION, roomCode, seq: 0,
+    format: 'btgame', version: SAVE_VERSION, roomCode, seq: 0, climate: map.climate ?? DEFAULT_CLIMATE,
     map: { name: map.name, width: map.width, height: map.height, hexes },
     seats: [], pieces: [], markers: [], counters: { piece: 0, marker: 0 },
   };
@@ -218,6 +225,7 @@ export function reduceGame(current, action, actor = {}) {
     case 'markerMove': moveMarker(state, action, actor); break;
     case 'markerRemove': removeItem(state, state.markers, action, actor, 'Marker'); break;
     case 'terrainSet': setTerrain(state, action, actor); break;
+    case 'climateSet': setClimate(state, action, actor); break;
     case 'buildingCf': setBuildingCf(state, action, actor); break;
     case 'playerName': updatePlayerName(state, action, actor); break;
     default: fail('Game action type is not supported.');
@@ -238,7 +246,7 @@ function plainMap(map) {
 
 export function serializeGame(state) {
   return JSON.stringify({
-    format: 'btgame', version: SAVE_VERSION, roomCode: state.roomCode, seq: state.seq,
+    format: 'btgame', version: SAVE_VERSION, roomCode: state.roomCode, seq: state.seq, climate: state.climate ?? DEFAULT_CLIMATE,
     map: plainMap(state.map), seats: state.seats, pieces: state.pieces, markers: state.markers, counters: state.counters,
   }, null, 2);
 }
@@ -248,6 +256,7 @@ function validateGame(value) {
   if (!value || typeof value !== 'object' || value.format !== 'btgame' || value.version !== SAVE_VERSION) return ['Game save format or version is unsupported.'];
   if (typeof value.roomCode !== 'string' || value.roomCode.length !== 5 || [...value.roomCode].some(char => !ROOM_ALPHABET.includes(char))) errors.push('roomCode is invalid.');
   if (!Number.isInteger(value.seq) || value.seq < 0) errors.push('seq must be a non-negative integer.');
+  if (value.climate !== undefined && !isClimate(value.climate)) errors.push('climate is not a known climate.');
   if (!value.map || !Number.isInteger(value.map.width) || value.map.width < 1 || value.map.width > 60 || !Number.isInteger(value.map.height) || value.map.height < 1 || value.map.height > 60 || !Array.isArray(value.map.hexes)) errors.push('map dimensions or hex list are invalid.');
   if (!Array.isArray(value.seats) || value.seats.length > 4 || !Array.isArray(value.pieces) || !Array.isArray(value.markers)) errors.push('seats, pieces, or markers are invalid.');
   if (!value.counters || !Number.isInteger(value.counters.piece) || !Number.isInteger(value.counters.marker)) errors.push('counters are invalid.');
@@ -293,7 +302,7 @@ export function parseGameText(text) {
     if (hex.t === 'building') Object.assign(item, { bh: hex.bh, cf: hex.cf, cfMax: hex.cfMax });
     return [`${hex.c},${hex.r}`, item];
   }));
-  return { game: { ...value, map: { name: value.map.name, width: value.map.width, height: value.map.height, hexes } }, errors: [] };
+  return { game: { ...value, climate: value.climate ?? DEFAULT_CLIMATE, map: { name: value.map.name, width: value.map.width, height: value.map.height, hexes } }, errors: [] };
 }
 
 export function canChange(actor, item) {

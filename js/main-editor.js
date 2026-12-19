@@ -2,6 +2,8 @@ import { MAX_MAP_SIZE, MIN_MAP_SIZE } from './config.js';
 import { label } from './hex.js';
 import { createMap, getHex, resizeMap } from './mapeditor.js';
 import { formatMapFile, parseMapText } from './mapfile.js';
+import { applyClimateStyles, fillClimateSelect, initThemePicker } from './appearance.js';
+import { climateInfo } from './climates.js';
 import { initializeBoard } from './render.js';
 import { createPaintTool, getBrushControls } from './painttool.js';
 import { createAutosaver, downloadText } from './storage.js';
@@ -15,6 +17,10 @@ const heightMapInput = document.querySelector('#map-height');
 const info = document.querySelector('#hex-info');
 const toast = document.querySelector('#toast');
 const STORAGE_KEY = 'btbrd.editor.v1';
+const climateSelect = document.querySelector('#climate-select');
+const plate = document.querySelector('#plate');
+initThemePicker(document.querySelector('#theme-select'));
+fillClimateSelect(climateSelect);
 
 let map = createMap();
 let board = initializeBoard(canvas, map);
@@ -38,12 +44,21 @@ const autosaver = createAutosaver(STORAGE_KEY, currentText, saved => {
 
 const paintTool = createPaintTool({ controls, getMap: () => map, onChange: changed, notify: showToast });
 
+function syncAppearance() {
+  board.setClimate(map.climate);
+  applyClimateStyles(map.climate);
+  climateSelect.value = map.climate;
+  plate.textContent = `${map.name} · ${map.width} × ${map.height} · ${climateInfo(map.climate).label}`;
+}
+
 function changed() {
+  syncAppearance();
   board.redraw();
   autosaver.schedule();
 }
 
 function updateMapFields() {
+  syncAppearance();
   nameInput.value = map.name;
   widthInput.value = String(map.width);
   heightMapInput.value = String(map.height);
@@ -116,7 +131,9 @@ function applyDimensions() {
 
 function newBlankMap() {
   if (!confirm('Start a blank map? Download the current map first if you want to keep it.')) return;
-  replaceMap(createMap(nameInput.value || 'Untitled map', 30, 34));
+  const blank = createMap(nameInput.value || 'Untitled map', 30, 34);
+  blank.climate = map.climate;
+  replaceMap(blank);
   lastDownloadedText = '';
 }
 
@@ -133,7 +150,8 @@ document.querySelector('#resize-map').addEventListener('click', applyDimensions)
 document.querySelector('#new-map').addEventListener('click', newBlankMap);
 document.querySelector('#save-map').addEventListener('click', saveToFile);
 document.querySelector('#patterns-toggle').addEventListener('change', event => board.togglePatterns(event.target.checked));
-nameInput.addEventListener('input', () => { map.name = nameInput.value; autosaver.schedule(); });
+nameInput.addEventListener('input', () => { map.name = nameInput.value; syncAppearance(); autosaver.schedule(); });
+climateSelect.addEventListener('change', () => { map.climate = climateSelect.value; changed(); });
 controls.terrain.addEventListener('change', () => board.redraw());
 controls.elevation.addEventListener('change', () => board.redraw());
 controls.tool.addEventListener('change', () => { paintTool.resetStroke(); showToast(`Tool: ${controls.tool.selectedOptions[0].textContent}.`); });
@@ -171,3 +189,5 @@ try {
 } catch {
   showToast('Browser storage is unavailable; use Save map to keep your work.');
 }
+
+syncAppearance();

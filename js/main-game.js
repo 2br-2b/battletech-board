@@ -2,6 +2,8 @@ import { canChange, createGame, addSeat, parseGameText, serializeGame } from './
 import { createMap } from './mapeditor.js';
 import { parseMapText } from './mapfile.js';
 import { isInsideMap } from './hex.js';
+import { applyClimateStyles, fillClimateSelect, initThemePicker } from './appearance.js';
+import { climateInfo } from './climates.js';
 import { initializeBoard } from './render.js';
 import { contrastColor, facingVector, movementSquare, rotateFacing, seatColor } from './pieces.js';
 import { closePopup, openItemPopup, renderSeatPicker, renderSeats, showToast } from './ui.js';
@@ -17,6 +19,11 @@ const lobby = document.querySelector('#lobby');
 const gameShell = document.querySelector('#game-shell');
 const statusText = document.querySelector('#connection-status');
 const board = initializeBoard(canvas, createMap());
+const climateSelect = document.querySelector('#climate-select');
+const plate = document.querySelector('#plate');
+const roomChip = document.querySelector('#room-chip');
+initThemePicker(document.querySelector('#theme-select'));
+fillClimateSelect(climateSelect);
 const autosaver = createAutosaver(GAME_STORAGE_KEY, () => serializeGame(hostNetwork.getState()), saved => {
   autosaveFailed = !saved;
   updateBanner();
@@ -46,6 +53,10 @@ let seatChoices = [];
 let mapSignature = '';
 let selectedId = null;
 let placement = null;
+let pendingKind = null;
+const placeForm = document.querySelector('#place-panel');
+const placeName = document.querySelector('#place-name');
+const placeDescription = document.querySelector('#place-desc');
 let boardTool = 'select';
 let drag = null;
 let toolEnd = null;
@@ -89,6 +100,7 @@ function showGame() {
   refreshSeats();
   refreshSeatPicker();
   document.querySelector('#terrain-mode').hidden = role !== 'host';
+  climateSelect.disabled = role !== 'host';
   document.querySelector('#save-game').hidden = role !== 'host';
   for (const button of document.querySelectorAll('[data-tool="add-piece"], [data-tool="add-marker"]')) {
     button.hidden = role !== 'host' && role !== 'seat';
@@ -109,6 +121,12 @@ function renderState() {
     if (sameSize) board.updateTerrain(gameState.map.hexes);
     else board.setMap(gameState.map);
   }
+  const climate = gameState.climate ?? 'summer';
+  board.setClimate(climate);
+  applyClimateStyles(climate);
+  climateSelect.value = climate;
+  roomChip.textContent = gameState.roomCode;
+  plate.textContent = `${gameState.map.name} · ${gameState.map.width} × ${gameState.map.height} · ${climateInfo(climate).label}`;
   const pieces = gameState.pieces.map(piece => ({
     ...piece,
     color: seatColor(piece.seat),
@@ -143,20 +161,34 @@ function beginPlacement(kind) {
     showToast('Join a player seat before adding board items.');
     return;
   }
-  const name = window.prompt(kind === 'piece' ? 'Piece name:' : 'Marker name:');
-  if (name === null || !name.trim()) return;
-  const description = kind === 'marker' ? (window.prompt('Marker description:') ?? '') : '';
-  placement = { kind, name: name.trim().slice(0, 24), description: description.slice(0, 500) };
+  placement = null;
+  pendingKind = kind;
   boardTool = kind === 'piece' ? 'add-piece' : 'add-marker';
+  tools.stop();
+  placeForm.reset();
+  document.querySelector('#place-title').textContent = kind === 'piece' ? 'New piece' : 'New marker';
+  document.querySelector('#place-desc-row').hidden = kind !== 'marker';
   updateToolButtons();
-  showToast(`Tap a hex to place ${kind === 'piece' ? 'the piece' : 'the marker'}.`);
+  placeName.focus();
 }
+
+placeForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const name = placeName.value.trim().slice(0, 24);
+  if (!name) return;
+  placement = { kind: pendingKind, name, description: pendingKind === 'marker' ? placeDescription.value.slice(0, 500) : '' };
+  pendingKind = null;
+  updateToolButtons();
+  showToast(`Tap a hex to place ${placement.kind === 'piece' ? 'the piece' : 'the marker'}.`);
+});
+document.querySelector('#place-cancel').addEventListener('click', () => document.querySelector('#clear-tool').click());
 
 function updateToolButtons() {
   for (const button of document.querySelectorAll('.toolbar [data-tool]')) {
     button.setAttribute('aria-pressed', String(button.dataset.tool === boardTool));
   }
   document.querySelector('#terrain-panel').hidden = !isTerrainTool();
+  placeForm.hidden = !pendingKind;
 }
 
 function allPreviews() {
@@ -550,6 +582,7 @@ document.querySelector('#copy-link').addEventListener('click', async () => {
     window.prompt('Copy this join link:', link);
   }
 });
+climateSelect.addEventListener('change', () => applyAction({ type: 'climateSet', climate: climateSelect.value }));
 document.querySelector('#patterns-toggle').addEventListener('change', event => board.togglePatterns(event.target.checked));
 document.querySelector('#start-source').addEventListener('change', event => {
   document.querySelector('#host-map-file-row').hidden = event.target.value !== 'map-file';
@@ -561,6 +594,7 @@ for (const button of document.querySelectorAll('.toolbar [data-tool]')) {
     else if (button.dataset.tool === 'add-marker') beginPlacement('marker');
     else {
       placement = null;
+      pendingKind = null;
       boardTool = button.dataset.tool;
       if (isMeasuringTool()) tools.select(boardTool); else tools.stop();
       updateToolButtons();
@@ -578,6 +612,7 @@ document.addEventListener('keydown', event => {
 });
 document.querySelector('#clear-tool').addEventListener('click', () => {
   placement = null;
+  pendingKind = null;
   boardTool = 'select';
   tools.stop();
   selectedId = null;
@@ -590,6 +625,7 @@ attachGameInput();
 const linkedRoom = location.hash.slice(1).toUpperCase();
 if (/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{5}$/.test(linkedRoom)) {
   document.querySelector('#room-code').value = linkedRoom;
+  document.querySelector('.lobby-grid').classList.add('link-arrival');
 }
 showResumeOffer();
 if (window.matchMedia('(max-width: 760px)').matches) document.querySelector('#panel-toggle').click();

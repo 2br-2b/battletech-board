@@ -1,7 +1,8 @@
+import { climateInfo, DEFAULT_CLIMATE } from './climates.js';
 import { DEFAULT_MAP_HEIGHT, DEFAULT_MAP_WIDTH, MAPSHEET_COLUMNS, MAPSHEET_ROWS } from './config.js';
 import { hexToPixel, pixelToHex } from './hex.js';
 import { attachBoardInput } from './input.js';
-import { createTerrainPattern, ELEVATION_COLORS, TERRAIN_CODES, terrainInfo } from './terrain.js';
+import { createTerrainPattern, TERRAIN_CODES, terrainInfo } from './terrain.js';
 
 const BASE_SIZE = 24;
 const SQRT3 = Math.sqrt(3);
@@ -59,33 +60,34 @@ function polygon(context, center, size) {
   context.closePath();
 }
 
-function drawHex(context, center, size, value, patterns, patternCache) {
+function drawHex(context, center, size, value, patterns, patternCache, climate) {
   const elevation = Number.isInteger(value?.e) ? Math.max(0, Math.min(5, value.e)) : 0;
   const code = TERRAIN_CODES.includes(value?.t) ? value.t : 'clear';
   polygon(context, center, size - 0.7);
-  context.fillStyle = ELEVATION_COLORS[elevation];
+  context.fillStyle = climate.elevation[elevation];
   context.fill();
   const definition = terrainInfo(code);
-  if (definition.color) {
+  const tint = climate.terrain[code] ?? definition.color;
+  if (tint) {
     polygon(context, center, size - 0.7);
-    context.fillStyle = definition.color;
+    context.fillStyle = tint;
     context.fill();
   }
   if (patterns && definition.pattern) {
-    if (!patternCache.has(code)) patternCache.set(code, createTerrainPattern(context, code));
+    if (!patternCache.has(code)) patternCache.set(code, createTerrainPattern(context, code, climate.ink));
     polygon(context, center, size - 0.7);
     context.fillStyle = patternCache.get(code);
     context.fill();
   }
   polygon(context, center, size - 0.7);
   context.lineWidth = 1;
-  context.strokeStyle = 'rgba(30, 37, 40, .82)';
+  context.strokeStyle = climate.line;
   context.stroke();
 
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   context.font = `${Math.max(7, size * 0.29)}px system-ui, sans-serif`;
-  context.fillStyle = '#17202a';
+  context.fillStyle = climate.text;
   context.fillText(`${String(center.col + 1).padStart(2, '0')}${String(center.row + 1).padStart(2, '0')}`, center.x, center.y - size * 0.2);
   let detail = '';
   if (elevation > 0) detail = `E${elevation}`;
@@ -97,9 +99,9 @@ function drawHex(context, center, size, value, patterns, patternCache) {
   }
 }
 
-function drawSheetBorders(context, width, height, size) {
+function drawSheetBorders(context, width, height, size, climate) {
   context.save();
-  context.strokeStyle = 'rgba(30, 38, 44, .84)';
+  context.strokeStyle = climate.sheet;
   context.lineWidth = 3;
   context.setLineDash([8, 4]);
   if (width > MAPSHEET_COLUMNS) {
@@ -292,6 +294,7 @@ export function initializeBoard(canvas, initialMap = {}) {
     hexes: initialMap.hexes ?? new Map(),
   };
   let patterns = true;
+  let climate = climateInfo(initialMap.climate ?? DEFAULT_CLIMATE);
   let frame = 0;
   const cache = new Map();
   const inputHandlers = {};
@@ -329,10 +332,10 @@ export function initializeBoard(canvas, initialMap = {}) {
     for (let col = 0; col < map.width; col += 1) {
       for (let row = 0; row < map.height; row += 1) {
         const center = hexToPixel({ col, row }, BASE_SIZE);
-        drawHex(context, { ...center, col, row }, BASE_SIZE, map.hexes.get(`${col},${row}`), patterns, cache);
+        drawHex(context, { ...center, col, row }, BASE_SIZE, map.hexes.get(`${col},${row}`), patterns, cache, climate);
       }
     }
-    drawSheetBorders(context, map.width, map.height, BASE_SIZE);
+    drawSheetBorders(context, map.width, map.height, BASE_SIZE, climate);
     drawEntities(context, entities, BASE_SIZE);
     context.restore();
   }
@@ -378,6 +381,11 @@ export function initializeBoard(canvas, initialMap = {}) {
       return pixelToHex(camera.screenToWorld(point), BASE_SIZE);
     },
     redraw: scheduleDraw,
+    setClimate(id) {
+      climate = climateInfo(id);
+      cache.clear();
+      scheduleDraw();
+    },
     togglePatterns(enabled) {
       patterns = Boolean(enabled);
       cache.clear();

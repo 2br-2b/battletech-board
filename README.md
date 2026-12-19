@@ -24,12 +24,13 @@ Open the join link, or enter the room code on the game page. Enter your name, th
 - Tap a piece or marker to open its details. Owners (and the host) can edit, rotate (`Q` / `E` keys or the popup buttons), move by dragging, and delete. Other players can read but not change it.
 - The small square beside a piece shows its movement mode (white walk, black run, red jump, yellow prone) and TMM number. The attack modifier appears only in the popup.
 - **Measure** shows hex distance. **Line of sight** highlights the hexes the line crosses and lists terrain and elevation in order; hexes the line only touches at an edge are tinted differently so you can rule on them. The app never decides blocking. Drag either end to re-pick it. Tick **Share with everyone** to show your line to the whole table.
+- **Theme** (top bar) switches the look of the page, with 14 to choose from; it is saved per browser. **Climate** (Summer, Spring, Fall, Winter, Desert, Jungle bog) recolours the board only. The host picks it for the whole table, and it is saved in game saves and, if not Summer, in map files.
 - **Terrain edit** (host only) paints terrain in the live game. These edits change only this game, never a map file.
 - `Esc` clears the current tool.
 
 ## Files and saves
 
-- `*.btmap.json`: terrain only; create and edit in the standalone editor (**Save map**). The editor autosaves work in progress and warns before you close with unsaved changes.
+- `*.btmap.json`: terrain only, plus an optional `climate` (appearance only); create and edit in the standalone editor (**Save map**). The editor autosaves work in progress and warns before you close with unsaved changes.
 - `*.btgame.json`: complete game state (**Save game**, host only). Treat these as private: they contain the seat tokens that let players rejoin.
 - The host's browser autosaves the game after every change. After an accidental close, reopen the game page and choose **Resume saved game**. It tries to reuse the same room code and offers a new one if the old code is still held. Clearing the browser's site data erases the autosave, so download a game save now and then.
 

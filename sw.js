@@ -1,7 +1,8 @@
 // Bump CACHE when shipping; network-first below means a stale cache only serves when offline.
-const CACHE = 'btbrd-editor-v1';
+const CACHE = 'btbrd-editor-v2';
 const FILES = [
-  './editor.html', './css/style.css',
+  './editor.html', './css/style.css', './css/themes.css',
+  './js/theme-boot.js', './js/themes.js', './js/climates.js', './js/appearance.js',
   './js/main-editor.js', './js/config.js', './js/hex.js', './js/mapeditor.js', './js/mapfile.js',
   './js/painttool.js', './js/render.js', './js/input.js', './js/storage.js', './js/state.js', './js/terrain.js',
 ];

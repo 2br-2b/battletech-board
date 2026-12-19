@@ -1,0 +1,113 @@
+/* One block per theme; edit freely. Panels read as surface-on-bg, so keep those two apart. */
+:root,[data-theme="mossy"] {
+  color-scheme: dark;
+  --font: system-ui, sans-serif; --heading-font: system-ui, sans-serif; --heading-style: normal;
+  --bg: #0f1b13; --surface: #16271c; --surface2: #1e3426; --border: #35553f;
+  --accent: #e8731a; --accent-dim: #8a4710; --accent-bright: #ff9442; --on-accent: #111111;
+  --text: #e6f0dc; --text-dim: #9db59a; --danger: #ee8a8c; --warn: #e0b04a;
+  --radius: 4px; --bw: 1px; --shadow: 0 6px 18px #0007;
+}
+[data-theme="deepblue"] {
+  color-scheme: dark;
+  --font: system-ui, sans-serif; --heading-font: Georgia, 'Iowan Old Style', 'Times New Roman', serif; --heading-style: italic;
+  --bg: #060c22; --surface: #0b1431; --surface2: #111c44; --border: #2a3a6e;
+  --accent: #f3c77a; --accent-dim: #8a6a2c; --accent-bright: #ffdca0; --on-accent: #111111;
+  --text: #e8ecf7; --text-dim: #9fb0dc; --danger: #ff8f85; --warn: #f3c77a;
+  --radius: 6px; --bw: 1px; --shadow: 0 8px 24px #0009;
+}
+[data-theme="whiteruled"] {
+  color-scheme: light;
+  --font: system-ui, sans-serif; --heading-font: system-ui, sans-serif; --heading-style: normal;
+  --bg: #eef0ea; --surface: #ffffff; --surface2: #f4f5f0; --border: #1d1f1c;
+  --accent: #1f6fb2; --accent-dim: #a9c9e4; --accent-bright: #14568c; --on-accent: #ffffff;
+  --text: #1d1f1c; --text-dim: #55584f; --danger: #9a2323; --warn: #8a5a00;
+  --radius: 3px; --bw: 2px; --shadow: none;
+}
+[data-theme="industrial"] {
+  color-scheme: dark;
+  --font: system-ui, sans-serif; --heading-font: ui-monospace, 'Cascadia Code', 'Courier New', monospace; --heading-style: normal;
+  --bg: #141416; --surface: #1d1d21; --surface2: #28282e; --border: #5a5a64;
+  --accent: #ff8a1f; --accent-dim: #8f4a0e; --accent-bright: #ffa64d; --on-accent: #111111;
+  --text: #ececec; --text-dim: #a4a4ad; --danger: #ff7b6b; --warn: #ffc24a;
+  --radius: 2px; --bw: 2px; --shadow: 0 4px 10px #0009;
+}
+[data-theme="cyber"] {
+  color-scheme: dark;
+  --font: system-ui, sans-serif; --heading-font: ui-monospace, 'Cascadia Code', 'Courier New', monospace; --heading-style: normal;
+  --bg: #080512; --surface: #120b24; --surface2: #1b1236; --border: #4b2f8f;
+  --accent: #19e3ff; --accent-dim: #0a6a7a; --accent-bright: #7af0ff; --on-accent: #111111;
+  --text: #e8e4ff; --text-dim: #a99ee0; --danger: #ff5fa8; --warn: #ffd24a;
+  --radius: 0px; --bw: 1px; --shadow: 0 0 18px #19e3ff26;
+}
+[data-theme="materialDark"] {
+  color-scheme: dark;
+  --font: system-ui, sans-serif; --heading-font: system-ui, sans-serif; --heading-style: normal;
+  --bg: #181a1d; --surface: #222529; --surface2: #2d3136; --border: #454a52;
+  --accent: #7ab8f8; --accent-dim: #254068; --accent-bright: #b0d4ff; --on-accent: #111111;
+  --text: #e8eaed; --text-dim: #a0a6ae; --danger: #f28b82; --warn: #fdd663;
+  --radius: 8px; --bw: 1px; --shadow: 0 3px 10px #0007;
+}
+[data-theme="parchment"] {
+  color-scheme: light;
+  --font: system-ui, sans-serif; --heading-font: Georgia, 'Iowan Old Style', 'Times New Roman', serif; --heading-style: italic;
+  --bg: #e9dcc0; --surface: #f8f0dc; --surface2: #efe3c6; --border: #a98a56;
+  --accent: #8a4a1c; --accent-dim: #d9b88a; --accent-bright: #6a3410; --on-accent: #ffffff;
+  --text: #2b1c0a; --text-dim: #6f5535; --danger: #9a2a1a; --warn: #7a5a08;
+  --radius: 3px; --bw: 1px; --shadow: 0 4px 12px #64461440;
+}
+[data-theme="noir"] {
+  color-scheme: dark;
+  --font: system-ui, sans-serif; --heading-font: Georgia, 'Iowan Old Style', 'Times New Roman', serif; --heading-style: italic;
+  --bg: #0d0d0d; --surface: #181818; --surface2: #242424; --border: #4a4a4a;
+  --accent: #f2f2f2; --accent-dim: #7a7a7a; --accent-bright: #ffffff; --on-accent: #111111;
+  --text: #e4e4e4; --text-dim: #9a9a9a; --danger: #e07070; --warn: #d8b85a;
+  --radius: 0px; --bw: 1px; --shadow: none;
+}
+[data-theme="bloodmoon"] {
+  color-scheme: dark;
+  --font: system-ui, sans-serif; --heading-font: ui-monospace, 'Cascadia Code', 'Courier New', monospace; --heading-style: normal;
+  --bg: #14090b; --surface: #221012; --surface2: #321619; --border: #6e2a2e;
+  --accent: #e0524f; --accent-dim: #7c2224; --accent-bright: #f27a76; --on-accent: #111111;
+  --text: #f2dcd8; --text-dim: #bf8f8a; --danger: #ff8a80; --warn: #e6a04a;
+  --radius: 3px; --bw: 1px; --shadow: 0 0 18px #e0524f26;
+}
+[data-theme="chalkboard"] {
+  color-scheme: dark;
+  --font: system-ui, sans-serif; --heading-font: ui-monospace, 'Cascadia Code', 'Courier New', monospace; --heading-style: normal;
+  --bg: #1c2a24; --surface: #27382f; --surface2: #314639; --border: #6a8374;
+  --accent: #f2e86d; --accent-dim: #9c9438; --accent-bright: #fff59a; --on-accent: #111111;
+  --text: #eef2e4; --text-dim: #b4c2ae; --danger: #ff8f8a; --warn: #f0c24f;
+  --radius: 2px; --bw: 2px; --shadow: none;
+}
+[data-theme="corkboard"] {
+  color-scheme: dark;
+  --font: system-ui, sans-serif; --heading-font: Georgia, 'Iowan Old Style', 'Times New Roman', serif; --heading-style: normal;
+  --bg: #8a6a46; --surface: #f8f1e0; --surface2: #efe4cb; --border: #6b4f31;
+  --accent: #b3262e; --accent-dim: #e2b9b3; --accent-bright: #d03a42; --on-accent: #ffffff;
+  --text: #2a1d10; --text-dim: #5f4a30; --danger: #a01e24; --warn: #8a5a00;
+  --radius: 3px; --bw: 2px; --shadow: 0 4px 10px #3a240e66;
+}
+[data-theme="newspaper"] {
+  color-scheme: light;
+  --font: system-ui, sans-serif; --heading-font: Georgia, 'Iowan Old Style', 'Times New Roman', serif; --heading-style: italic;
+  --bg: #e8dec2; --surface: #f6f0dd; --surface2: #ece3c8; --border: #2f281a;
+  --accent: #b01414; --accent-dim: #e4b6ae; --accent-bright: #8a0e0e; --on-accent: #ffffff;
+  --text: #1f1a10; --text-dim: #5f5640; --danger: #a01010; --warn: #7a5a00;
+  --radius: 0px; --bw: 2px; --shadow: none;
+}
+[data-theme="bubblegum"] {
+  color-scheme: light;
+  --font: system-ui, sans-serif; --heading-font: system-ui, sans-serif; --heading-style: normal;
+  --bg: #fbe9f4; --surface: #ffffff; --surface2: #fdf0f8; --border: #e49ac8;
+  --accent: #d6409f; --accent-dim: #f4b3d9; --accent-bright: #b22d83; --on-accent: #111111;
+  --text: #3b1a33; --text-dim: #7d4a6e; --danger: #c4203a; --warn: #a45702;
+  --radius: 14px; --bw: 2px; --shadow: 0 4px 0 #e49ac8;
+}
+[data-theme="battletech"] {
+  color-scheme: dark;
+  --font: system-ui, sans-serif; --heading-font: ui-monospace, 'Cascadia Code', 'Courier New', monospace; --heading-style: normal;
+  --bg: #11161c; --surface: #1a212a; --surface2: #242d38; --border: #4b5868;
+  --accent: #f5c400; --accent-dim: #8a6f00; --accent-bright: #ffd83a; --on-accent: #111111;
+  --text: #e9edf2; --text-dim: #a2adba; --danger: #ff8078; --warn: #f5c400;
+  --radius: 2px; --bw: 2px; --shadow: 0 4px 12px #000a;
+}

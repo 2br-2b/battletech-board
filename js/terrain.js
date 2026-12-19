@@ -31,8 +31,6 @@ const terrain = {
 
 export const TERRAIN_TYPES = Object.freeze(terrain);
 export const TERRAIN_CODES = Object.freeze(Object.keys(terrain));
-export const ELEVATION_COLORS = Object.freeze(['#F3E9D2', '#E6D3A8', '#D6BC85', '#C3A263', '#A98445', '#8A6A31']);
-
 export function terrainInfo(code) {
   return TERRAIN_TYPES[code] ?? TERRAIN_TYPES.clear;
 }
@@ -41,15 +39,15 @@ export function terrainName(code) {
   return terrainInfo(code).label;
 }
 
-export function createTerrainPattern(context, code) {
+export function createTerrainPattern(context, code, ink) {
   const patternType = terrainInfo(code).pattern;
   if (!patternType) return null;
   const tile = document.createElement('canvas');
   tile.width = 16;
   tile.height = 16;
   const patternContext = tile.getContext('2d');
-  patternContext.strokeStyle = 'rgba(17, 25, 35, 0.72)';
-  patternContext.fillStyle = 'rgba(17, 25, 35, 0.72)';
+  patternContext.strokeStyle = ink;
+  patternContext.fillStyle = ink;
   patternContext.lineWidth = 1.35;
   if (patternType === 'dots') {
     patternContext.beginPath();

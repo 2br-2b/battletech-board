@@ -1,8 +1,9 @@
+import { DEFAULT_CLIMATE } from './climates.js';
 import { MAX_MAP_SIZE, MIN_MAP_SIZE } from './config.js';
 import { isInsideMap, neighbors } from './hex.js';
 
 export function createMap(name = 'Untitled map', width = 30, height = 34) {
-  return { name, width, height, hexes: new Map() };
+  return { name, width, height, hexes: new Map(), climate: DEFAULT_CLIMATE };
 }
 
 export function getHex(map, col, row) {

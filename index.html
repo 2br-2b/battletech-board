@@ -3,20 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111923">
+  <meta name="theme-color" content="#0f1b13">
   <title>BattleTech Board</title>
+  <script src="js/theme-boot.js"></script>
+  <link rel="stylesheet" href="css/themes.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-page="game">
   <header class="topbar">
-    <a class="brand" href="./">BattleTech Board</a>
+    <a class="brand" href="./"><svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>BattleTech Board</a>
     <nav aria-label="Main navigation"><a href="editor.html">Map editor</a><a href="https://github.com/BennyWoolbert/battletech-board" target="_blank" rel="noopener">GitHub</a></nav>
+    <label class="theme-pick"><span class="theme-label">Theme</span> <select id="theme-select" aria-label="Theme"></select></label>
     <span id="connection-status" role="status">Choose host, join, or spectate</span>
   </header>
   <main>
     <section id="lobby" class="lobby" aria-labelledby="lobby-title">
-      <h1 id="lobby-title">Classic BattleTech tabletop</h1>
-      <p>A shared board for maps, pieces, markers, measurement, and line of sight. Rules and record sheets stay with the players.</p>
+      <div class="lobby-head">
+        <div>
+          <h1 id="lobby-title">Classic BattleTech tabletop</h1>
+          <p>A shared board for maps, pieces, markers, measurement, and line of sight. Rules and record sheets stay with the players.</p>
+        </div>
+        <svg class="hero-mark" viewBox="0 0 220 150" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" opacity=".55"><path id="h" d="M40 10l24 14v28L40 66 16 52V24z"/><path d="M88 10l24 14v28L88 66 64 52V24z"/><path d="M136 10l24 14v28l-24 14-24-14V24z"/><path d="M64 52l24 14v28L64 108 40 94V66z"/><path d="M112 52l24 14v28l-24 14-24-14V66z"/><path d="M88 94l24 14v28l-24 14-24-14v-28z"/><path d="M160 52l24 14v28l-24 14-24-14V66z"/></g><circle cx="64" cy="38" r="11" fill="#0072B2" stroke="#fff" stroke-width="2.5"/><circle cx="136" cy="38" r="11" fill="#D55E00" stroke="#fff" stroke-width="2.5"/><circle cx="88" cy="80" r="11" fill="#009E73" stroke="#fff" stroke-width="2.5"/><circle cx="160" cy="80" r="11" fill="#CC79A7" stroke="#fff" stroke-width="2.5"/><path d="M64 38L136 38M64 38L88 80" stroke="currentColor" stroke-width="2.5" stroke-dasharray="7 5" fill="none"/></svg>
+      </div>
       <section id="resume-panel" class="resume-panel" hidden aria-labelledby="resume-heading">
         <h2 id="resume-heading">Resume your saved game?</h2>
         <p id="resume-summary"></p>
@@ -39,47 +47,62 @@
           <label>Your name <input id="join-name" autocomplete="nickname" maxlength="24" placeholder="Player name"></label>
           <label>Room code <input id="room-code" maxlength="5" autocomplete="off" placeholder="ABCDE"></label>
           <div class="button-row"><button id="join-button" type="button">Join as player</button><button id="spectate-button" type="button">Spectate</button></div>
+          <p class="hint">Got a join link? Open it and the code is filled in for you.</p>
         </section>
       </div>
     </section>
     <section id="game-shell" class="game-shell" hidden aria-label="Game board">
       <div class="game-actions">
+        <span class="room-chip">Room <b id="room-chip"></b></span>
         <button id="copy-link" type="button">Copy join link</button>
         <button id="save-game" type="button">Save game</button>
+        <span class="bar-gap"></span>
+        <label class="inline-field">Climate <select id="climate-select"></select></label>
         <label class="checkbox-label"><input id="patterns-toggle" type="checkbox" checked> Patterns</label>
         <button id="panel-toggle" type="button" aria-expanded="true" aria-controls="side-panel">Hide panel</button>
         <button id="leave-game" type="button">Leave room</button>
       </div>
       <div id="seat-picker" class="seat-picker" hidden></div>
-      <section id="terrain-panel" class="editor-toolbar" hidden aria-label="Terrain edit tools">
-        <label>Tool <select id="editor-tool">
-          <option value="paint">Paint terrain</option><option value="elevation">Set elevation</option>
-          <option value="erase">Erase</option><option value="fill">Fill</option>
-          <option value="rectangle">Rectangle fill</option><option value="eyedropper">Eyedropper</option>
-          <option value="pan">Pan board</option>
-        </select></label>
-        <label>Terrain <select id="terrain-type"></select></label>
-        <label>Elevation <select id="elevation"></select></label>
-        <label>Paint mode <select id="paint-mode"><option value="both">Terrain + elevation</option><option value="terrain">Terrain only</option><option value="elevation">Elevation only</option></select></label>
-        <label>Building height <select id="building-height"></select></label>
-        <label>Building CF <input id="building-cf" type="number" min="0" step="1" value="40"></label>
-        <p class="hint">Edits change this game only; map files are never modified.</p>
-      </section>
       <div class="board-layout">
         <aside class="toolbar" aria-label="Board tools">
-          <button type="button" data-tool="select" aria-pressed="true">Select / move</button>
-          <button type="button" data-tool="measure" aria-pressed="false">Measure</button>
-          <button type="button" data-tool="los" aria-pressed="false">Line of sight</button>
-          <button type="button" data-tool="add-piece" aria-pressed="false">Add piece</button>
-          <button type="button" data-tool="add-marker" aria-pressed="false">Add marker</button>
-          <button id="terrain-mode" type="button" data-tool="terrain" hidden>Terrain edit</button>
-          <button id="clear-tool" type="button">Clear tool</button>
+          <button type="button" data-tool="select" aria-pressed="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6 2-3 6z"/></svg><span>Select / move</span></button>
+          <button type="button" data-tool="measure" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg><span>Measure</span></button>
+          <button type="button" data-tool="los" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Line of sight</span></button>
+          <hr>
+          <button type="button" data-tool="add-piece" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 4.5v9L12 20l-8-4.5v-9z"/><path d="M12 15V8M9 11l3-3 3 3"/></svg><span>Add piece</span></button>
+          <button type="button" data-tool="add-marker" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 9-8 9-8-9z"/></svg><span>Add marker</span></button>
+          <hr>
+          <button id="terrain-mode" type="button" data-tool="terrain" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20l6-11 4 7 3-4 5 8z"/></svg><span>Terrain edit</span></button>
+          <button id="clear-tool" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Clear tool</span></button>
         </aside>
-        <div class="canvas-wrap"><canvas id="board" aria-label="BattleTech hex board"></canvas></div>
+        <div class="canvas-wrap">
+          <p id="plate" class="plate" aria-hidden="true"></p>
+          <section id="terrain-panel" class="float-panel two-col" hidden aria-label="Terrain edit tools">
+            <label>Tool <select id="editor-tool">
+              <option value="paint">Paint terrain</option><option value="elevation">Set elevation</option>
+              <option value="erase">Erase</option><option value="fill">Fill</option>
+              <option value="rectangle">Rectangle fill</option><option value="eyedropper">Eyedropper</option>
+              <option value="pan">Pan board</option>
+            </select></label>
+            <label>Terrain <select id="terrain-type"></select></label>
+            <label>Elevation <select id="elevation"></select></label>
+            <label>Paint mode <select id="paint-mode"><option value="both">Terrain + elevation</option><option value="terrain">Terrain only</option><option value="elevation">Elevation only</option></select></label>
+            <label>Building height <select id="building-height"></select></label>
+            <label>Building CF <input id="building-cf" type="number" min="0" step="1" value="40"></label>
+            <p class="hint">Edits change this game only; map files are never modified.</p>
+          </section>
+          <form id="place-panel" class="float-panel" hidden>
+            <h2 id="place-title">New piece</h2>
+            <label>Name <input id="place-name" maxlength="24" autocomplete="off" required></label>
+            <label id="place-desc-row">Description (optional) <input id="place-desc" maxlength="500" autocomplete="off"></label>
+            <div class="button-row"><button type="submit" class="primary">Place on a hex</button><button type="button" id="place-cancel">Cancel</button></div>
+          </form>
+          <canvas id="board" aria-label="BattleTech hex board"></canvas>
+        </div>
         <aside id="side-panel" class="side-panel" aria-label="Players and legend">
-          <h2>Players</h2><div id="seats"></div>
-          <h2>Legend</h2><div id="legend"></div>
-          <h2>Tool results</h2><label class="checkbox-label"><input id="share-tool" type="checkbox"> Share with everyone</label><div id="tool-results" aria-live="polite"></div>
+          <section><h2>Players</h2><div id="seats"></div></section>
+          <section><h2>Tool results</h2><label class="checkbox-label"><input id="share-tool" type="checkbox"> Share with everyone</label><div id="tool-results" aria-live="polite"></div></section>
+          <section><h2>Legend</h2><div id="legend"></div></section>
         </aside>
       </div>
       <div id="popup" class="popup" hidden role="dialog" aria-modal="false" aria-labelledby="popup-title"></div>

@@ -1,4 +1,5 @@
 import { MAX_MAP_FILE_BYTES, MAX_MAP_SIZE, MIN_MAP_SIZE, MAPSHEET_COLUMNS, MAPSHEET_ROWS } from './config.js';
+import { DEFAULT_CLIMATE, isClimate } from './climates.js';
 import { TERRAIN_CODES } from './terrain.js';
 
 const VERSION = 1;
@@ -17,6 +18,7 @@ export function validateMap(value) {
   if (!Number.isInteger(value.height) || value.height < MIN_MAP_SIZE || value.height > MAX_MAP_SIZE) errors.push(`height must be an integer from ${MIN_MAP_SIZE} to ${MAX_MAP_SIZE}.`);
   if (typeof value.name !== 'string') errors.push('name must be a string.');
   if (!Array.isArray(value.hexes)) errors.push('hexes must be an array.');
+  if (value.climate !== undefined && !isClimate(value.climate)) errors.push('climate is not a known climate.');
   if (value.sheet !== undefined && (!value.sheet || value.sheet.cols !== MAPSHEET_COLUMNS || value.sheet.rows !== MAPSHEET_ROWS)) errors.push(`sheet must use ${MAPSHEET_COLUMNS} columns by ${MAPSHEET_ROWS} rows.`);
 
   const keys = new Set();
@@ -58,7 +60,7 @@ export function serializeMap(map) {
     hexes.push(hex);
   }
   hexes.sort((a, b) => a.c - b.c || a.r - b.r);
-  return {
+  const file = {
     format: 'btmap',
     version: VERSION,
     name: map.name,
@@ -67,6 +69,9 @@ export function serializeMap(map) {
     sheet: { ...DEFAULT_SHEET },
     hexes,
   };
+  // Left out when it is the default so older files and diffs stay unchanged.
+  if (map.climate && map.climate !== DEFAULT_CLIMATE) file.climate = map.climate;
+  return file;
 }
 
 export function parseMapText(text) {
@@ -85,7 +90,7 @@ export function parseMapText(text) {
     if (hex.t === 'building') Object.assign(item, { bh: hex.bh, cf: hex.cf });
     return [`${hex.c},${hex.r}`, item];
   }));
-  return { map: { name: value.name, width: value.width, height: value.height, hexes }, errors: [] };
+  return { map: { name: value.name, width: value.width, height: value.height, hexes, climate: value.climate ?? DEFAULT_CLIMATE }, errors: [] };
 }
 
 export function formatMapFile(map) {
