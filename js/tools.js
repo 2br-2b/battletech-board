@@ -1,5 +1,6 @@
-import { distance, lineHexes } from './hex.js';
+import { distance, isInsideMap, lineHexes } from './hex.js';
 
+const SHARED_KINDS = ['measure', 'los'];
 const keyOf = hex => `${hex.col},${hex.row}`;
 
 export function measureHexes(a, b) {
@@ -34,4 +35,10 @@ export function lineDetails(map, hexes) {
     const value = map.hexes.get(keyOf(hex)) ?? { t: 'clear', e: 0 };
     return { ...hex, t: value.t, e: value.e, bh: value.t === 'building' ? value.bh : null };
   });
+}
+
+// Shared overlays arrive from other peers, so only the endpoints are trusted; the hex sets are recomputed here.
+export function isValidSharedTool(value, map) {
+  return Boolean(value) && SHARED_KINDS.includes(value.kind)
+    && [value.a, value.b].every(hex => hex && Number.isInteger(hex.col) && Number.isInteger(hex.row) && isInsideMap(hex, map.width, map.height));
 }

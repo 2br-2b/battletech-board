@@ -1,6 +1,7 @@
 import { PEER_OPTIONS, ROOM_ALPHABET, SEAT_COLORS } from './config.js';
 import { parseGameText, reduceGame, serializeGame } from './state.js';
 import { isInsideMap } from './hex.js';
+import { isValidSharedTool } from './tools.js';
 
 const MAX_MESSAGE_BYTES = 256 * 1024;
 const MAX_MESSAGES_PER_SECOND = 60;
@@ -147,7 +148,8 @@ export function createHostNetwork(initialState, callbacks = {}) {
   }
 
   function handleShare(connection, details, message) {
-    const shared = { ...message, seat: details.seat };
+    if (!isValidSharedTool(message, state.map)) return;
+    const shared = { kind: message.kind, a: message.a, b: message.b, seat: details.seat };
     callbacks.onToolShare?.(shared, connection);
     broadcast({ type: 'toolShare', overlay: shared }, connection);
   }
@@ -181,7 +183,10 @@ export function createHostNetwork(initialState, callbacks = {}) {
         case 'request': handleAction(connection, details, message.action); break;
         case 'drag': handleDrag(connection, details, message); break;
         case 'toolShare': handleShare(connection, details, message.overlay ?? {}); break;
-        case 'toolClear': broadcast({ type: 'toolClear', seat: details.seat }); break;
+        case 'toolClear':
+          callbacks.onToolClear?.(details.seat, connection);
+          broadcast({ type: 'toolClear', seat: details.seat }, connection);
+          break;
         case 'resync': send(connection, { type: 'snapshot', state: publicState(state), role: details.role, seat: details.seat }); break;
         case 'pong': break;
         default: break;

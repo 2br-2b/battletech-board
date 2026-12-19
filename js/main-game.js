@@ -6,6 +6,7 @@ import { initializeBoard } from './render.js';
 import { contrastColor, facingVector, modifierForMode, movementSquare, rotateFacing, seatColor } from './pieces.js';
 import { terrainInfo } from './terrain.js';
 import { GAME_STORAGE_KEY, clearGameAutosave, createAutosaver, downloadText, readGameAutosave } from './storage.js';
+import { NEUTRAL_TOOL_COLOR, createToolController } from './toolcontroller.js';
 import { createClientNetwork, createHostNetwork, createRoomCode } from './net.js';
 
 const canvas = document.querySelector('#board');
@@ -19,6 +20,14 @@ const autosaver = createAutosaver(GAME_STORAGE_KEY, () => serializeGame(hostNetw
   updateBanner();
 });
 let autosaveFailed = false;
+const tools = createToolController({
+  board,
+  results: document.querySelector('#tool-results'),
+  getMap: () => gameState?.map ?? board.getMap(),
+  getColor: () => (role === 'host' || role === 'seat' ? seatColor(localSeat) : NEUTRAL_TOOL_COLOR),
+  onShare: overlay => (role === 'host' ? hostNetwork.setTool(overlay) : clientNetwork?.shareTool(overlay)),
+  onClear: () => (role === 'host' ? hostNetwork?.clearTool() : clientNetwork?.clearTool()),
+});
 let gameState = null;
 let hostNetwork = null;
 let clientNetwork = null;
@@ -30,6 +39,7 @@ let selectedId = null;
 let placement = null;
 let boardTool = 'select';
 let drag = null;
+let toolEnd = null;
 
 function createSeatToken() {
   const bytes = new Uint8Array(24);
@@ -77,7 +87,7 @@ function renderState() {
     textColor: contrastColor(seatColor(piece.seat)),
   }));
   const markers = gameState.markers.map(marker => ({ ...marker, color: seatColor(marker.seat) }));
-  board.setEntities({ pieces, markers, previews: drag?.preview ? [drag.preview] : [], overlay: null, selectedId });
+  board.setEntities({ pieces, markers, previews: drag?.preview ? [drag.preview] : [], selectedId });
   renderSeats();
 }
 
@@ -295,12 +305,21 @@ function updateToolButtons() {
   }
 }
 
+function isMeasuringTool() {
+  return boardTool === 'measure' || boardTool === 'los';
+}
+
 function attachGameInput() {
   board.setInputHandlers({
     shouldEdit(_event, hex) {
+      if (isMeasuringTool()) return Boolean(tools.grabbedEnd(hex));
       return Boolean(gameState && boardTool === 'select' && !placement && itemAt(hex));
     },
     onStart(hex) {
+      if (isMeasuringTool()) {
+        toolEnd = tools.grabbedEnd(hex);
+        return;
+      }
       const found = itemAt(hex);
       if (!found) return;
       selectedId = found.item.id;
@@ -310,11 +329,19 @@ function attachGameInput() {
       board.setEntities({ selectedId, previews: [] });
     },
     onMove(hex) {
+      if (toolEnd) {
+        if (isInsideMap(hex, gameState.map.width, gameState.map.height)) tools.moveEnd(toolEnd, hex);
+        return;
+      }
       if (!drag || !isInsideMap(hex, gameState.map.width, gameState.map.height)) return;
       drag.preview = { id: drag.id, c: hex.col, r: hex.row };
       board.setEntities({ previews: [drag.preview], selectedId });
     },
     onEnd(hex) {
+      if (toolEnd) {
+        toolEnd = null;
+        return;
+      }
       const moving = drag;
       drag = null;
       board.setEntities({ previews: [] });
@@ -324,6 +351,10 @@ function attachGameInput() {
     },
     onTap(hex) {
       if (!gameState || !isInsideMap(hex, gameState.map.width, gameState.map.height)) return;
+      if (isMeasuringTool()) {
+        tools.pick(hex);
+        return;
+      }
       if (placement) {
         const action = placement.kind === 'piece'
           ? { type: 'pieceAdd', name: placement.name, c: hex.col, r: hex.row }
@@ -347,6 +378,13 @@ function updateStatus(kind, message) {
   statusText.textContent = message;
 }
 
+function toolCallbacks() {
+  return {
+    onToolShare: overlay => tools.setRemote(overlay, overlay.seat ? seatColor(overlay.seat) : NEUTRAL_TOOL_COLOR),
+    onToolClear: seat => tools.clearRemote(seat),
+  };
+}
+
 function hostCallbacks() {
   return {
     onState(state) {
@@ -354,6 +392,7 @@ function hostCallbacks() {
       renderState();
       autosaver.schedule();
     },
+    ...toolCallbacks(),
     onStatus(kind, message) {
       updateStatus(kind, message);
       if (kind === 'room-unavailable') offerNewRoomCode();
@@ -385,6 +424,7 @@ function clientCallbacks(asSpectator) {
       seatChoices = choices;
       renderSeatPicker();
     },
+    ...toolCallbacks(),
     onStatus: updateStatus,
     onError: message => showToast(String(message)),
   };
@@ -521,6 +561,7 @@ function saveGame() {
 }
 
 function leaveGame() {
+  tools.clearAll();
   autosaver.flush();
   hostNetwork?.close();
   clientNetwork?.close();
@@ -549,6 +590,7 @@ document.querySelector('#host-button').addEventListener('click', startHostedGame
 document.querySelector('#join-button').addEventListener('click', () => startClient());
 document.querySelector('#spectate-button').addEventListener('click', () => startClient(true));
 document.querySelector('#save-game').addEventListener('click', saveGame);
+document.querySelector('#share-tool').addEventListener('change', event => tools.setShared(event.target.checked));
 document.querySelector('#leave-game').addEventListener('click', leaveGame);
 document.querySelector('#copy-link').addEventListener('click', async () => {
   const code = gameState?.roomCode;
@@ -573,6 +615,7 @@ for (const button of document.querySelectorAll('.toolbar [data-tool]')) {
     else {
       placement = null;
       boardTool = button.dataset.tool;
+      if (isMeasuringTool()) tools.select(boardTool); else tools.stop();
       updateToolButtons();
     }
   });
@@ -580,6 +623,7 @@ for (const button of document.querySelectorAll('.toolbar [data-tool]')) {
 document.querySelector('#clear-tool').addEventListener('click', () => {
   placement = null;
   boardTool = 'select';
+  tools.stop();
   selectedId = null;
   closePopup();
   updateToolButtons();

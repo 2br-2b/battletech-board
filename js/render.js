@@ -228,6 +228,11 @@ function drawToolOverlay(context, overlay, size) {
   context.stroke();
   context.setLineDash([]);
   context.fillStyle = overlay.color ?? '#ffffff';
+  for (const point of [start, end]) {
+    context.beginPath();
+    context.arc(point.x, point.y, size * 0.16, 0, Math.PI * 2);
+    context.fill();
+  }
   context.font = `700 ${Math.max(10, size * 0.42)}px system-ui, sans-serif`;
   context.textAlign = 'center';
   context.textBaseline = 'bottom';
@@ -241,7 +246,7 @@ function drawToolOverlay(context, overlay, size) {
 }
 
 function drawEntities(context, entities, size) {
-  drawToolOverlay(context, entities.overlay, size);
+  for (const overlay of [entities.overlay ?? []].flat()) drawToolOverlay(context, overlay, size);
   const pieces = entities.pieces ?? [];
   const markers = entities.markers ?? [];
   const previews = entities.previews ?? [];
