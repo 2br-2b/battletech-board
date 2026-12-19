@@ -41,7 +41,7 @@ export function renderSeatPicker({ visible, choices, onChoose, onSpectate }) {
   picker.hidden = !visible;
   if (!visible) return;
   const prompt = document.createElement('span');
-  prompt.textContent = 'Choose an available seat or spectate:';
+  prompt.textContent = choices.length ? 'Choose an available seat or spectate:' : 'All four seats are taken. You can spectate.';
   picker.append(prompt);
   for (const seat of choices) picker.append(makeButton(`Seat ${seat}`, () => onChoose(seat)));
   picker.append(makeButton('Spectate', onSpectate));

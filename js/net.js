@@ -7,6 +7,9 @@ const MAX_MESSAGE_BYTES = 256 * 1024;
 const MAX_MESSAGES_PER_SECOND = 60;
 const ROOM_RECLAIM_MS = 15000;
 const ROOM_RECLAIM_RETRY_MS = 1500;
+// The host pings every 5 s, so silence this long means the host is gone even if the channel never reported a close.
+const HOST_SILENCE_MS = 16000;
+const CONNECT_TIMEOUT_MS = 10000;
 
 function token() {
   const bytes = new Uint8Array(24);
@@ -155,7 +158,7 @@ export function createHostNetwork(initialState, callbacks = {}) {
   }
 
   function handleMessage(connection, details, message) {
-    if (!message || typeof message !== 'object' || bytesOf(message) > MAX_MESSAGE_BYTES && message.type !== 'hello') return;
+    if (details.kicked || !message || typeof message !== 'object' || bytesOf(message) > MAX_MESSAGE_BYTES && message.type !== 'hello') return;
     const now = Date.now();
     details.messageTimes = details.messageTimes.filter(time => now - time < 1000);
     details.messageTimes.push(now);
@@ -263,8 +266,9 @@ export function createHostNetwork(initialState, callbacks = {}) {
     kick(seat) {
       for (const [connection, details] of connections) {
         if (details.seat === seat) {
+          // The client closes itself on receiving this; closing here could drop the message before it is delivered.
           send(connection, { type: 'kick' });
-          connection.close();
+          details.kicked = true;
           connections.delete(connection);
         }
       }
@@ -291,6 +295,8 @@ export function createClientNetwork(roomCode, name, callbacks = {}) {
   let retryTimer = null;
   let closed = false;
   let pendingHelloToken = '';
+  let lastHeardAt = Date.now();
+  let connectTimer = null;
 
   function updateStatus(kind, text) { status(callbacks.onStatus, kind, text); }
 
@@ -331,13 +337,23 @@ export function createClientNetwork(roomCode, name, callbacks = {}) {
     if (closed || !peer?.open) return;
     if (connection?.open) connection.close();
     updateStatus('connecting', 'Connecting to host…');
-    connection = peer.connect(`btbrd-${roomCode}`, { reliable: true });
+    const attempt = peer.connect(`btbrd-${roomCode}`, { reliable: true });
+    connection = attempt;
+    lastHeardAt = Date.now();
+    clearTimeout(connectTimer);
+    connectTimer = setTimeout(() => {
+      if (attempt.open || closed) return;
+      attempt.close();
+      scheduleReconnect();
+    }, CONNECT_TIMEOUT_MS);
     connection.on('open', () => {
+      clearTimeout(connectTimer);
       retryDelay = 500;
       send({ type: 'hello', name: String(name || 'Player').slice(0, 24), token: pendingHelloToken || localStorage.getItem(`btbrd.token.${roomCode}`) || null });
     });
     connection.on('data', message => {
       if (!message || typeof message !== 'object') return;
+      lastHeardAt = Date.now();
       if (message.type === 'welcome' || message.type === 'snapshot') {
         applySnapshot(message);
         updateStatus(role === 'pending' ? 'choose-seat' : 'connected', role === 'pending' ? 'Choose a seat or spectate.' : `Connected as ${role === 'seat' ? `Seat ${seat}` : 'Spectator'}.`);
@@ -363,12 +379,14 @@ export function createClientNetwork(roomCode, name, callbacks = {}) {
         callbacks.onSeatReleased?.(message.choices ?? []);
       } else if (message.type === 'kick') {
         updateStatus('host-lost', 'The host removed you from the room.');
+        callbacks.onError?.('The host removed you from the room.');
         close();
       } else if (message.type === 'ping') send({ type: 'pong', at: message.at });
       else if (message.type === 'error') callbacks.onError?.(message.message);
     });
-    connection.on('close', scheduleReconnect);
-    connection.on('error', scheduleReconnect);
+    // A superseded attempt closing late must not restart the live one.
+    connection.on('close', () => { if (connection === attempt) scheduleReconnect(); });
+    connection.on('error', () => { if (connection === attempt) scheduleReconnect(); });
   }
 
   function peerReady() {
@@ -388,8 +406,16 @@ export function createClientNetwork(roomCode, name, callbacks = {}) {
     scheduleReconnect();
   });
 
+  const silenceWatch = setInterval(() => {
+    if (closed || !connection?.open || Date.now() - lastHeardAt < HOST_SILENCE_MS) return;
+    connection.close();
+    scheduleReconnect();
+  }, 3000);
+
   function close() {
     closed = true;
+    clearInterval(silenceWatch);
+    clearTimeout(connectTimer);
     clearTimeout(retryTimer);
     retryTimer = null;
     connection?.close();
