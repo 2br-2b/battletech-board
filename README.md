@@ -3,8 +3,8 @@
 A browser-based classic BattleTech tabletop board and map editor. It is a shared board, not a rules engine: players handle record sheets, movement, attacks, heat, and damage outside the app.
 
 - **Play / host:** https://bt-map.theboxofwires.com
-- **GitHub:** https://github.com/2br-2b/battletech-board
-- **GitHub Pages:** https://2br-2b.github.io/battletech-board/
+- **GitHub:** https://github.com/BennyWoolbert/battletech-board
+- **GitHub Pages:** https://bennywoolbert.github.io/battletech-board/
 - **Map editor:** `/editor.html`
 
 ## How to play
@@ -48,7 +48,7 @@ Then open `http://localhost:8000/`. Multiplayer still needs internet access, bec
 The site is plain static files with no build step and only relative paths, so it works under `https://<user>.github.io/<repo>/`.
 
 - **GitHub Pages:** `.github/workflows/pages.yml` deploys on every push to `main`. In the repository, open **Settings → Pages** and set the source to **GitHub Actions** (or use *Deploy from a branch* with `main` / root).
-- **Container:** `.github/workflows/container.yml` also publishes a multi-architecture image to `ghcr.io/2br-2b/battletech-board` on pushes to `main`. The Kubernetes deployment is managed separately through `MyFluxCluster`.
+- **Container:** `.github/workflows/container.yml` also publishes a multi-architecture image to `ghcr.io/bennywoolbert/battletech-board` on pushes to `main`. The Kubernetes deployment is managed separately through `MyFluxCluster`.
 
 ## Development
 
