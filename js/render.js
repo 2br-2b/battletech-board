@@ -320,7 +320,7 @@ export function initializeBoard(canvas, initialMap = {}) {
     camera.width = rect.width;
     camera.height = rect.height;
     if (camera.scale === 1 && camera.panX === 0 && camera.panY === 0) {
-      camera.scale = Math.min((rect.width - 20) / (bounds.right - bounds.left), (rect.height - 20) / (bounds.bottom - bounds.top), 1);
+      camera.scale = Math.min((rect.width - 20) / (bounds.right - bounds.left), (rect.height - 20) / (bounds.bottom - bounds.top), 2);
       camera.scale = Math.max(0.3, camera.scale);
     }
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
