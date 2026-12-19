@@ -80,6 +80,9 @@ canvas { display:block; width:100%; height:100%; touch-action:none; }
   .board-layout { grid-template-columns:1fr; min-height:0; }
   .toolbar { flex-direction:row; overflow-x:auto; }
   .canvas-wrap { height:62vh; min-height:300px; }
-  .side-panel { max-height:32vh; overflow:auto; }
+  .side-panel { position:fixed; left:0; right:0; bottom:0; z-index:9; max-height:45vh; overflow:auto; border-radius:.9rem .9rem 0 0; box-shadow:0 -8px 30px #0009; }
+}
+@media (min-width:761px) {
+  .board-layout.panel-hidden { grid-template-columns:minmax(120px,170px) minmax(0,1fr); }
 }
 .resume-panel { padding:.8rem 1rem; margin-bottom:1rem; background:#16222d; border:1px solid var(--line); border-radius:.6rem; }

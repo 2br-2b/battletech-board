@@ -47,6 +47,7 @@
         <button id="copy-link" type="button">Copy join link</button>
         <button id="save-game" type="button">Save game</button>
         <label class="checkbox-label"><input id="patterns-toggle" type="checkbox" checked> Patterns</label>
+        <button id="panel-toggle" type="button" aria-expanded="true" aria-controls="side-panel">Hide panel</button>
         <button id="leave-game" type="button">Leave room</button>
       </div>
       <div id="seat-picker" class="seat-picker" hidden></div>
@@ -75,7 +76,7 @@
           <button id="clear-tool" type="button">Clear tool</button>
         </aside>
         <div class="canvas-wrap"><canvas id="board" aria-label="BattleTech hex board"></canvas></div>
-        <aside class="side-panel" aria-label="Players and legend">
+        <aside id="side-panel" class="side-panel" aria-label="Players and legend">
           <h2>Players</h2><div id="seats"></div>
           <h2>Legend</h2><div id="legend"></div>
           <h2>Tool results</h2><label class="checkbox-label"><input id="share-tool" type="checkbox"> Share with everyone</label><div id="tool-results" aria-live="polite"></div>

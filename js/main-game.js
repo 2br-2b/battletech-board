@@ -524,6 +524,13 @@ document.querySelector('#join-button').addEventListener('click', () => startClie
 document.querySelector('#spectate-button').addEventListener('click', () => startClient(true));
 document.querySelector('#save-game').addEventListener('click', saveGame);
 document.querySelector('#share-tool').addEventListener('change', event => tools.setShared(event.target.checked));
+document.querySelector('#panel-toggle').addEventListener('click', event => {
+  const panel = document.querySelector('#side-panel');
+  panel.hidden = !panel.hidden;
+  event.target.setAttribute('aria-expanded', String(!panel.hidden));
+  event.target.textContent = panel.hidden ? 'Show panel' : 'Hide panel';
+  document.querySelector('.board-layout').classList.toggle('panel-hidden', panel.hidden);
+});
 document.querySelector('#leave-game').addEventListener('click', leaveGame);
 document.querySelector('#copy-link').addEventListener('click', async () => {
   const code = gameState?.roomCode;
@@ -578,4 +585,4 @@ if (/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{5}$/.test(linkedRoom)) {
   document.querySelector('#room-code').value = linkedRoom;
 }
 showResumeOffer();
-
+if (window.matchMedia('(max-width: 760px)').matches) document.querySelector('#panel-toggle').click();
