@@ -9,6 +9,8 @@ import { GAME_STORAGE_KEY, clearGameAutosave, createAutosaver, downloadText, rea
 import { NEUTRAL_TOOL_COLOR, createToolController } from './toolcontroller.js';
 import { createClientNetwork, createHostNetwork, createRoomCode } from './net.js';
 
+const DRAG_SEND_INTERVAL_MS = 50;
+const REMOTE_DRAG_EXPIRY_MS = 600;
 const canvas = document.querySelector('#board');
 const lobby = document.querySelector('#lobby');
 const gameShell = document.querySelector('#game-shell');
@@ -40,6 +42,8 @@ let placement = null;
 let boardTool = 'select';
 let drag = null;
 let toolEnd = null;
+const remoteDrags = new Map();
+let lastDragSentAt = 0;
 
 function createSeatToken() {
   const bytes = new Uint8Array(24);
@@ -87,7 +91,7 @@ function renderState() {
     textColor: contrastColor(seatColor(piece.seat)),
   }));
   const markers = gameState.markers.map(marker => ({ ...marker, color: seatColor(marker.seat) }));
-  board.setEntities({ pieces, markers, previews: drag?.preview ? [drag.preview] : [], selectedId });
+  board.setEntities({ pieces, markers, previews: allPreviews(), selectedId });
   renderSeats();
 }
 
@@ -305,6 +309,33 @@ function updateToolButtons() {
   }
 }
 
+function allPreviews() {
+  return [...(drag?.preview ? [drag.preview] : []), ...[...remoteDrags.values()].map(entry => entry.preview)];
+}
+
+function showPreviews() {
+  board.setEntities({ previews: allPreviews() });
+}
+
+// Others' ghosts expire on their own, so a cancelled or finished drag never leaves one behind.
+function showRemoteDrag(preview) {
+  clearTimeout(remoteDrags.get(preview.id)?.timer);
+  const timer = setTimeout(() => {
+    remoteDrags.delete(preview.id);
+    showPreviews();
+  }, REMOTE_DRAG_EXPIRY_MS);
+  remoteDrags.set(preview.id, { preview, timer });
+  showPreviews();
+}
+
+function sendLiveDrag(preview) {
+  const now = Date.now();
+  if (now - lastDragSentAt < DRAG_SEND_INTERVAL_MS) return;
+  lastDragSentAt = now;
+  if (role === 'host') hostNetwork.sendDrag(preview);
+  else if (role === 'seat') clientNetwork?.sendDrag(preview);
+}
+
 function isMeasuringTool() {
   return boardTool === 'measure' || boardTool === 'los';
 }
@@ -326,7 +357,7 @@ function attachGameInput() {
       openItemPopup(found.kind, found.item);
       const actor = role === 'host' ? { host: true, seat: localSeat } : { seat: localSeat };
       drag = canChange(actor, found.item) ? { kind: found.kind, id: found.item.id, c: found.item.c, r: found.item.r } : null;
-      board.setEntities({ selectedId, previews: [] });
+      showPreviews();
     },
     onMove(hex) {
       if (toolEnd) {
@@ -335,7 +366,8 @@ function attachGameInput() {
       }
       if (!drag || !isInsideMap(hex, gameState.map.width, gameState.map.height)) return;
       drag.preview = { id: drag.id, c: hex.col, r: hex.row };
-      board.setEntities({ previews: [drag.preview], selectedId });
+      showPreviews();
+      sendLiveDrag(drag.preview);
     },
     onEnd(hex) {
       if (toolEnd) {
@@ -344,7 +376,7 @@ function attachGameInput() {
       }
       const moving = drag;
       drag = null;
-      board.setEntities({ previews: [] });
+      showPreviews();
       if (!moving || !isInsideMap(hex, gameState.map.width, gameState.map.height)
           || (hex.col === moving.c && hex.row === moving.r)) return;
       applyAction({ type: moving.kind === 'piece' ? 'pieceMove' : 'markerMove', id: moving.id, c: hex.col, r: hex.row });
@@ -378,8 +410,9 @@ function updateStatus(kind, message) {
   statusText.textContent = message;
 }
 
-function toolCallbacks() {
+function liveCallbacks() {
   return {
+    onDrag: drag => showRemoteDrag({ id: drag.id, c: drag.c, r: drag.r }),
     onToolShare: overlay => tools.setRemote(overlay, overlay.seat ? seatColor(overlay.seat) : NEUTRAL_TOOL_COLOR),
     onToolClear: seat => tools.clearRemote(seat),
   };
@@ -392,7 +425,7 @@ function hostCallbacks() {
       renderState();
       autosaver.schedule();
     },
-    ...toolCallbacks(),
+    ...liveCallbacks(),
     onStatus(kind, message) {
       updateStatus(kind, message);
       if (kind === 'room-unavailable') offerNewRoomCode();
@@ -424,7 +457,7 @@ function clientCallbacks(asSpectator) {
       seatChoices = choices;
       renderSeatPicker();
     },
-    ...toolCallbacks(),
+    ...liveCallbacks(),
     onStatus: updateStatus,
     onError: message => showToast(String(message)),
   };
