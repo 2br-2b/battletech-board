@@ -15,14 +15,31 @@
   </header>
   <main>
     <section class="editor-toolbar" aria-label="Map editor tools">
-      <label>Tool <select id="editor-tool"><option value="paint">Paint terrain</option><option value="elevation">Set elevation</option><option value="erase">Erase</option><option value="fill">Fill</option><option value="rectangle">Rectangle fill</option><option value="eyedropper">Eyedropper</option></select></label>
+      <label>Tool <select id="editor-tool">
+        <option value="paint">Paint terrain</option><option value="elevation">Set elevation</option>
+        <option value="erase">Erase</option><option value="fill">Fill</option>
+        <option value="rectangle">Rectangle fill</option><option value="eyedropper">Eyedropper</option>
+        <option value="pan">Pan board</option>
+      </select></label>
       <label>Terrain <select id="terrain-type"></select></label>
       <label>Elevation <select id="elevation"></select></label>
+      <label>Paint mode <select id="paint-mode"><option value="both">Terrain + elevation</option><option value="terrain">Terrain only</option><option value="elevation">Elevation only</option></select></label>
+      <label>Building height <select id="building-height"></select></label>
+      <label>Building CF <input id="building-cf" type="number" min="0" step="1" value="40"></label>
+    </section>
+    <section class="editor-toolbar" aria-label="Map file settings">
+      <label>Map name <input id="map-name" value="Untitled map"></label>
+      <label>Columns <input id="map-width" type="number" min="1" max="60" value="30"></label>
+      <label>Rows <input id="map-height" type="number" min="1" max="60" value="34"></label>
+      <button id="resize-map" type="button">Apply size</button>
       <button id="new-map" type="button">New map</button>
       <button id="save-map" type="button">Save map</button>
       <label class="file-button">Load map<input id="load-map" type="file" accept=".json,.btmap.json,application/json"></label>
+      <label class="checkbox-label"><input id="patterns-toggle" type="checkbox" checked> Patterns</label>
     </section>
+    <p id="hex-info" class="hex-info" aria-live="polite">Move over a hex to inspect it. Drag to paint; select Pan board to move around.</p>
     <div class="canvas-wrap editor-canvas"><canvas id="board" aria-label="Map editor hex board"></canvas></div>
+    <section class="editor-legend" aria-label="Terrain legend"><div id="legend"></div></section>
     <output id="toast" aria-live="polite"></output>
   </main>
   <script type="module" src="js/main-editor.js"></script>

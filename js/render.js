@@ -1,5 +1,5 @@
 import { DEFAULT_MAP_HEIGHT, DEFAULT_MAP_WIDTH, MAPSHEET_COLUMNS, MAPSHEET_ROWS } from './config.js';
-import { hexToPixel } from './hex.js';
+import { hexToPixel, pixelToHex } from './hex.js';
 import { attachBoardInput } from './input.js';
 import { createTerrainPattern, ELEVATION_COLORS, TERRAIN_CODES, terrainInfo } from './terrain.js';
 
@@ -61,7 +61,7 @@ function polygon(context, center, size) {
 
 function drawHex(context, center, size, value, patterns, patternCache) {
   const elevation = Number.isInteger(value?.e) ? Math.max(0, Math.min(5, value.e)) : 0;
-  const code = terrainInfo(value?.t) ? value.t : 'clear';
+  const code = TERRAIN_CODES.includes(value?.t) ? value.t : 'clear';
   polygon(context, center, size - 0.7);
   context.fillStyle = ELEVATION_COLORS[elevation];
   context.fill();
@@ -119,6 +119,150 @@ function drawSheetBorders(context, width, height, size) {
   context.restore();
 }
 
+function drawPiece(context, piece, center, size, selected = false, alpha = 1) {
+  const color = piece.color;
+  const radius = size * 0.42;
+  context.save();
+  context.globalAlpha = alpha;
+  context.fillStyle = color;
+  context.strokeStyle = selected ? '#ffe08a' : '#ffffff';
+  context.lineWidth = selected ? 3 : 1.7;
+  context.beginPath();
+  context.arc(center.x, center.y, radius, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  const direction = piece.vector;
+  const tip = { x: center.x + direction.x * radius * 0.82, y: center.y + direction.y * radius * 0.82 };
+  context.strokeStyle = '#111923';
+  context.lineWidth = Math.max(1.5, size * 0.08);
+  context.lineCap = 'round';
+  context.beginPath();
+  context.moveTo(center.x - direction.x * radius * 0.35, center.y - direction.y * radius * 0.35);
+  context.lineTo(tip.x, tip.y);
+  context.stroke();
+  context.fillStyle = '#111923';
+  context.beginPath();
+  context.arc(tip.x, tip.y, size * 0.07, 0, Math.PI * 2);
+  context.fill();
+
+  const square = piece.square;
+  if (square) {
+    const side = size * 0.42;
+    const x = center.x + size * 0.42;
+    const y = center.y - size * 0.66;
+    context.fillStyle = square.fill;
+    context.fillRect(x, y, side, side);
+    context.strokeStyle = '#111923';
+    context.lineWidth = Math.max(1, size * 0.045);
+    context.strokeRect(x, y, side, side);
+    context.fillStyle = square.text;
+    context.font = `700 ${Math.max(7, size * 0.24)}px system-ui, sans-serif`;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(square.value, x + side / 2, y + side / 2);
+  }
+  context.font = `600 ${Math.max(8, size * 0.30)}px system-ui, sans-serif`;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.lineWidth = Math.max(2, size * 0.12);
+  context.strokeStyle = 'rgba(17, 25, 35, .96)';
+  context.strokeText(piece.name, center.x, center.y + size * 0.72, size * 3.4);
+  context.fillStyle = piece.textColor;
+  context.fillText(piece.name, center.x, center.y + size * 0.72, size * 3.4);
+  context.restore();
+}
+
+function drawMarker(context, marker, center, size, selected = false, alpha = 1) {
+  const shared = marker.shared;
+  const point = shared ? { x: center.x + size * 0.43, y: center.y + size * 0.43 } : center;
+  const radius = shared ? size * 0.26 : size * 0.36;
+  context.save();
+  context.globalAlpha = alpha;
+  context.fillStyle = marker.color;
+  context.strokeStyle = selected ? '#ffe08a' : '#ffffff';
+  context.lineWidth = selected ? 3 : 1.6;
+  context.beginPath();
+  context.moveTo(point.x, point.y - radius);
+  context.lineTo(point.x + radius, point.y);
+  context.lineTo(point.x, point.y + radius);
+  context.lineTo(point.x - radius, point.y);
+  context.closePath();
+  context.fill();
+  context.stroke();
+  context.font = `600 ${Math.max(8, size * 0.28)}px system-ui, sans-serif`;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.lineWidth = Math.max(2, size * 0.12);
+  context.strokeStyle = 'rgba(17, 25, 35, .96)';
+  context.strokeText(marker.name, center.x, center.y + size * 0.77, size * 3.4);
+  context.fillStyle = '#ffffff';
+  context.fillText(marker.name, center.x, center.y + size * 0.77, size * 3.4);
+  context.restore();
+}
+
+function drawToolOverlay(context, overlay, size) {
+  if (!overlay) return;
+  const start = hexToPixel(overlay.a, size);
+  const end = hexToPixel(overlay.b, size);
+  if (overlay.kind === 'los') {
+    for (const hex of overlay.crossed ?? []) {
+      const center = hexToPixel(hex, size);
+      polygon(context, center, size * 0.85);
+      context.fillStyle = 'rgba(245, 211, 97, .35)';
+      context.fill();
+    }
+    for (const hex of overlay.ambiguous ?? []) {
+      const center = hexToPixel(hex, size);
+      polygon(context, center, size * 0.85);
+      context.fillStyle = 'rgba(238, 109, 97, .35)';
+      context.fill();
+    }
+  }
+  context.save();
+  context.strokeStyle = overlay.color ?? '#ffffff';
+  context.lineWidth = Math.max(2, size * 0.09);
+  context.setLineDash(overlay.kind === 'los' ? [size * 0.3, size * 0.15] : []);
+  context.beginPath();
+  context.moveTo(start.x, start.y);
+  context.lineTo(end.x, end.y);
+  context.stroke();
+  context.setLineDash([]);
+  context.fillStyle = overlay.color ?? '#ffffff';
+  context.font = `700 ${Math.max(10, size * 0.42)}px system-ui, sans-serif`;
+  context.textAlign = 'center';
+  context.textBaseline = 'bottom';
+  const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+  context.lineWidth = Math.max(2, size * 0.12);
+  context.strokeStyle = '#111923';
+  const text = overlay.kind === 'measure' ? `${overlay.distance} hexes` : 'LOS';
+  context.strokeText(text, mid.x, mid.y - size * 0.15);
+  context.fillText(text, mid.x, mid.y - size * 0.15);
+  context.restore();
+}
+
+function drawEntities(context, entities, size) {
+  drawToolOverlay(context, entities.overlay, size);
+  const pieces = entities.pieces ?? [];
+  const markers = entities.markers ?? [];
+  const previews = entities.previews ?? [];
+  for (const piece of pieces) {
+    const center = hexToPixel({ col: piece.c, row: piece.r }, size);
+    drawPiece(context, piece, center, size, piece.id === entities.selectedId);
+  }
+  for (const marker of markers) {
+    const shared = pieces.some(piece => piece.c === marker.c && piece.r === marker.r);
+    const center = hexToPixel({ col: marker.c, row: marker.r }, size);
+    drawMarker(context, { ...marker, shared }, center, size, marker.id === entities.selectedId);
+  }
+  for (const preview of previews) {
+    const item = [...pieces, ...markers].find(value => value.id === preview.id);
+    if (!item || (item.c === preview.c && item.r === preview.r)) continue;
+    const center = hexToPixel({ col: preview.c, row: preview.r }, size);
+    if ('facing' in item) drawPiece(context, item, center, size, false, 0.45);
+    else drawMarker(context, { ...item, shared: pieces.some(piece => piece.c === preview.c && piece.r === preview.r) }, center, size, false, 0.45);
+  }
+}
+
 function populateLegend() {
   const legend = document.querySelector('#legend');
   if (!legend) return;
@@ -145,6 +289,8 @@ export function initializeBoard(canvas, initialMap = {}) {
   let patterns = true;
   let frame = 0;
   const cache = new Map();
+  const inputHandlers = {};
+  let entities = { pieces: [], markers: [], previews: [], overlay: null, selectedId: null };
   let bounds = boundsFor(map.width, map.height);
   const camera = makeCamera(bounds);
   const context = canvas.getContext('2d');
@@ -175,7 +321,6 @@ export function initializeBoard(canvas, initialMap = {}) {
     context.translate(rect.width / 2 + camera.panX, rect.height / 2 + camera.panY);
     context.scale(camera.scale, camera.scale);
     context.translate(-camera.centerX, -camera.centerY);
-    cache.clear();
     for (let col = 0; col < map.width; col += 1) {
       for (let row = 0; row < map.height; row += 1) {
         const center = hexToPixel({ col, row }, BASE_SIZE);
@@ -183,18 +328,21 @@ export function initializeBoard(canvas, initialMap = {}) {
       }
     }
     drawSheetBorders(context, map.width, map.height, BASE_SIZE);
+    drawEntities(context, entities, BASE_SIZE);
     context.restore();
   }
 
   const resizeObserver = new ResizeObserver(scheduleDraw);
   resizeObserver.observe(canvas);
-  attachBoardInput(canvas, camera, scheduleDraw);
+  inputHandlers.toHex = point => pixelToHex(camera.screenToWorld(point), BASE_SIZE);
+  attachBoardInput(canvas, camera, scheduleDraw, inputHandlers);
   populateLegend();
   scheduleDraw();
 
   return {
     getMap: () => map,
     setMap(next) {
+      map.name = next.name ?? map.name ?? 'Untitled map';
       map.width = next.width;
       map.height = next.height;
       map.hexes = next.hexes;
@@ -206,6 +354,17 @@ export function initializeBoard(canvas, initialMap = {}) {
       camera.panY = 0;
       cache.clear();
       scheduleDraw();
+    },
+    setEntities(next) {
+      entities = { ...entities, ...next };
+      scheduleDraw();
+    },
+    setInputHandlers(handlers) {
+      Object.assign(inputHandlers, handlers);
+      inputHandlers.toHex = point => pixelToHex(camera.screenToWorld(point), BASE_SIZE);
+    },
+    screenToHex(point) {
+      return pixelToHex(camera.screenToWorld(point), BASE_SIZE);
     },
     redraw: scheduleDraw,
     togglePatterns(enabled) {
