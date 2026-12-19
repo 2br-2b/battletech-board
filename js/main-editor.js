@@ -1,18 +1,14 @@
 import { MAX_MAP_SIZE, MIN_MAP_SIZE } from './config.js';
 import { label } from './hex.js';
-import { createMap, eraseHex, fillRectangle, floodFill, getHex, paintHex, resizeMap } from './mapeditor.js';
+import { createMap, getHex, resizeMap } from './mapeditor.js';
 import { formatMapFile, parseMapText } from './mapfile.js';
 import { initializeBoard } from './render.js';
+import { createPaintTool, getBrushControls } from './painttool.js';
 import { createAutosaver, downloadText } from './storage.js';
-import { TERRAIN_CODES, terrainInfo } from './terrain.js';
+import { terrainInfo } from './terrain.js';
 
 const canvas = document.querySelector('#board');
-const toolInput = document.querySelector('#editor-tool');
-const terrainInput = document.querySelector('#terrain-type');
-const elevationInput = document.querySelector('#elevation');
-const modeInput = document.querySelector('#paint-mode');
-const heightInput = document.querySelector('#building-height');
-const cfInput = document.querySelector('#building-cf');
+const controls = getBrushControls();
 const nameInput = document.querySelector('#map-name');
 const widthInput = document.querySelector('#map-width');
 const heightMapInput = document.querySelector('#map-height');
@@ -20,24 +16,9 @@ const info = document.querySelector('#hex-info');
 const toast = document.querySelector('#toast');
 const STORAGE_KEY = 'btbrd.editor.v1';
 
-function addOptions(input, options) {
-  for (const [value, text] of options) {
-    const option = document.createElement('option');
-    option.value = value;
-    option.textContent = text;
-    input.append(option);
-  }
-}
-
-addOptions(terrainInput, TERRAIN_CODES.map(code => [code, terrainInfo(code).label]));
-addOptions(elevationInput, Array.from({ length: 6 }, (_, value) => [String(value), String(value)]));
-addOptions(heightInput, Array.from({ length: 5 }, (_, index) => [String(index + 1), String(index + 1)]));
-
 let map = createMap();
 let board = initializeBoard(canvas, map);
 let lastDownloadedText = '';
-let lastPainted = '';
-let rectangleStart = null;
 
 function showToast(message) {
   toast.textContent = message;
@@ -55,6 +36,8 @@ const autosaver = createAutosaver(STORAGE_KEY, currentText, saved => {
   if (!saved) showToast('Editor autosave failed. Save the map to a file.');
 });
 
+const paintTool = createPaintTool({ controls, getMap: () => map, onChange: changed, notify: showToast });
+
 function changed() {
   board.redraw();
   autosaver.schedule();
@@ -66,60 +49,15 @@ function updateMapFields() {
   heightMapInput.value = String(map.height);
 }
 
-function brush() {
-  return {
-    t: terrainInput.value,
-    e: Number(elevationInput.value),
-    bh: Number(heightInput.value),
-    cf: Math.max(0, Number(cfInput.value) || 0),
-  };
-}
-
-function paint(hex) {
-  const key = `${hex.col},${hex.row}`;
-  if (key === lastPainted) return;
-  lastPainted = key;
-  const tool = toolInput.value;
-  if (tool === 'paint') paintHex(map, hex.col, hex.row, brush(), modeInput.value);
-  else if (tool === 'elevation') paintHex(map, hex.col, hex.row, brush(), 'elevation');
-  else if (tool === 'erase') eraseHex(map, hex.col, hex.row);
-  else return;
-  changed();
-}
-
 function setEditorToolHandlers() {
   board.setInputHandlers({
-    shouldEdit: () => toolInput.value !== 'pan',
+    shouldEdit: () => !paintTool.isPanning(),
     onStart(hex) {
-      lastPainted = '';
-      if (toolInput.value === 'rectangle') rectangleStart = hex;
-      else if (toolInput.value === 'fill') {
-        const count = floodFill(map, hex.col, hex.row, brush(), modeInput.value);
-        showToast(`Filled ${count} connected hex${count === 1 ? '' : 'es'}.`);
-        changed();
-      } else if (toolInput.value === 'eyedropper') {
-        const value = getHex(map, hex.col, hex.row);
-        terrainInput.value = value.t;
-        elevationInput.value = String(value.e);
-        if (value.t === 'building') {
-          heightInput.value = String(value.bh);
-          cfInput.value = String(value.cf);
-        }
-        showInfo(hex);
-      } else paint(hex);
+      paintTool.start(hex);
+      if (controls.tool.value === 'eyedropper') showInfo(hex);
     },
-    onMove(hex) {
-      if (toolInput.value === 'paint' || toolInput.value === 'elevation' || toolInput.value === 'erase') paint(hex);
-    },
-    onEnd(hex) {
-      if (toolInput.value === 'rectangle' && rectangleStart) {
-        const count = fillRectangle(map, rectangleStart, hex, brush(), modeInput.value);
-        rectangleStart = null;
-        showToast(`Filled ${count} hex${count === 1 ? '' : 'es'}.`);
-        changed();
-      }
-      lastPainted = '';
-    },
+    onMove: hex => paintTool.move(hex),
+    onEnd: hex => paintTool.end(hex),
   });
 }
 
@@ -196,9 +134,9 @@ document.querySelector('#new-map').addEventListener('click', newBlankMap);
 document.querySelector('#save-map').addEventListener('click', saveToFile);
 document.querySelector('#patterns-toggle').addEventListener('change', event => board.togglePatterns(event.target.checked));
 nameInput.addEventListener('input', () => { map.name = nameInput.value; autosaver.schedule(); });
-terrainInput.addEventListener('change', () => board.redraw());
-elevationInput.addEventListener('change', () => board.redraw());
-toolInput.addEventListener('change', () => { lastPainted = ''; showToast(`Tool: ${toolInput.selectedOptions[0].textContent}.`); });
+controls.terrain.addEventListener('change', () => board.redraw());
+controls.elevation.addEventListener('change', () => board.redraw());
+controls.tool.addEventListener('change', () => { paintTool.resetStroke(); showToast(`Tool: ${controls.tool.selectedOptions[0].textContent}.`); });
 document.querySelector('#load-map').addEventListener('change', async event => {
   const file = event.target.files?.[0];
   if (file) loadText(await file.text());

@@ -160,8 +160,8 @@ function setTerrain(state, action, actor) {
       if (!Number.isInteger(hex.bh) || hex.bh < 1 || hex.bh > 5 || !Number.isInteger(hex.cf) || hex.cf < 0) fail('Building height or CF is invalid.');
       const previous = state.map.hexes.get(mapCellKey(hex.c, hex.r));
       value.bh = hex.bh;
-      value.cf = hex.cf;
       value.cfMax = previous?.t === 'building' ? previous.cfMax : hex.cf;
+      value.cf = Math.min(hex.cf, value.cfMax);
     }
     const key = mapCellKey(hex.c, hex.r);
     if (value.t === 'clear' && value.e === 0) state.map.hexes.delete(key);

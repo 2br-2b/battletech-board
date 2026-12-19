@@ -7,6 +7,7 @@ import { contrastColor, facingVector, modifierForMode, movementSquare, rotateFac
 import { terrainInfo } from './terrain.js';
 import { GAME_STORAGE_KEY, clearGameAutosave, createAutosaver, downloadText, readGameAutosave } from './storage.js';
 import { NEUTRAL_TOOL_COLOR, createToolController } from './toolcontroller.js';
+import { createPaintTool, getBrushControls } from './painttool.js';
 import { createClientNetwork, createHostNetwork, createRoomCode } from './net.js';
 
 const DRAG_SEND_INTERVAL_MS = 50;
@@ -22,6 +23,13 @@ const autosaver = createAutosaver(GAME_STORAGE_KEY, () => serializeGame(hostNetw
   updateBanner();
 });
 let autosaveFailed = false;
+const brushControls = getBrushControls();
+const paintTool = createPaintTool({
+  controls: brushControls,
+  getMap: () => scratchMap,
+  onChange: () => board.updateTerrain(scratchMap.hexes),
+  notify: message => showToast(message),
+});
 const tools = createToolController({
   board,
   results: document.querySelector('#tool-results'),
@@ -42,6 +50,7 @@ let placement = null;
 let boardTool = 'select';
 let drag = null;
 let toolEnd = null;
+let scratchMap = null;
 const remoteDrags = new Map();
 let lastDragSentAt = 0;
 
@@ -80,8 +89,10 @@ function renderState() {
     hexes: [...gameState.map.hexes],
   });
   if (signature !== mapSignature) {
+    const sameSize = mapSignature && board.getMap().width === gameState.map.width && board.getMap().height === gameState.map.height;
     mapSignature = signature;
-    board.setMap(gameState.map);
+    if (sameSize) board.updateTerrain(gameState.map.hexes);
+    else board.setMap(gameState.map);
   }
   const pieces = gameState.pieces.map(piece => ({
     ...piece,
@@ -307,6 +318,7 @@ function updateToolButtons() {
   for (const button of document.querySelectorAll('.toolbar [data-tool]')) {
     button.setAttribute('aria-pressed', String(button.dataset.tool === boardTool));
   }
+  document.querySelector('#terrain-panel').hidden = !isTerrainTool();
 }
 
 function allPreviews() {
@@ -336,6 +348,34 @@ function sendLiveDrag(preview) {
   else if (role === 'seat') clientNetwork?.sendDrag(preview);
 }
 
+function isTerrainTool() {
+  return boardTool === 'terrain' && role === 'host';
+}
+
+function cloneMap(map) {
+  return { ...map, hexes: new Map([...map.hexes].map(([key, value]) => [key, { ...value }])) };
+}
+
+function terrainValue(hex) {
+  return hex ? { t: hex.t, e: hex.e, bh: hex.bh, cf: hex.cf } : { t: 'clear', e: 0 };
+}
+
+// One batch per stroke: compare the scratch map with the live one and send only the hexes that differ.
+function commitTerrainStroke() {
+  const live = gameState.map;
+  const changes = [];
+  for (const key of new Set([...live.hexes.keys(), ...scratchMap.hexes.keys()])) {
+    const before = terrainValue(live.hexes.get(key));
+    const after = terrainValue(scratchMap.hexes.get(key));
+    if (JSON.stringify(before) === JSON.stringify(after)) continue;
+    const [c, r] = key.split(',').map(Number);
+    changes.push({ c, r, ...after });
+  }
+  scratchMap = null;
+  if (changes.length) applyAction({ type: 'terrainSet', hexes: changes });
+  board.updateTerrain(gameState.map.hexes);
+}
+
 function isMeasuringTool() {
   return boardTool === 'measure' || boardTool === 'los';
 }
@@ -343,10 +383,16 @@ function isMeasuringTool() {
 function attachGameInput() {
   board.setInputHandlers({
     shouldEdit(_event, hex) {
+      if (isTerrainTool()) return !paintTool.isPanning();
       if (isMeasuringTool()) return Boolean(tools.grabbedEnd(hex));
       return Boolean(gameState && boardTool === 'select' && !placement && itemAt(hex));
     },
     onStart(hex) {
+      if (isTerrainTool()) {
+        scratchMap = cloneMap(gameState.map);
+        paintTool.start(hex);
+        return;
+      }
       if (isMeasuringTool()) {
         toolEnd = tools.grabbedEnd(hex);
         return;
@@ -360,6 +406,10 @@ function attachGameInput() {
       showPreviews();
     },
     onMove(hex) {
+      if (scratchMap) {
+        paintTool.move(hex);
+        return;
+      }
       if (toolEnd) {
         if (isInsideMap(hex, gameState.map.width, gameState.map.height)) tools.moveEnd(toolEnd, hex);
         return;
@@ -370,6 +420,11 @@ function attachGameInput() {
       sendLiveDrag(drag.preview);
     },
     onEnd(hex) {
+      if (scratchMap) {
+        paintTool.end(hex);
+        commitTerrainStroke();
+        return;
+      }
       if (toolEnd) {
         toolEnd = null;
         return;

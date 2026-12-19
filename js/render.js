@@ -90,7 +90,7 @@ function drawHex(context, center, size, value, patterns, patternCache) {
   let detail = '';
   if (elevation > 0) detail = `E${elevation}`;
   if (code === 'water1' || code === 'water2') detail = `${detail}${detail ? ' ' : ''}${code === 'water1' ? '1' : '2'}`;
-  if (code === 'building') detail = `${detail}${detail ? ' ' : ''}H${value?.bh ?? 1} CF ${value?.cf ?? 40}`;
+  if (code === 'building') detail = `${detail}${detail ? ' ' : ''}H${value?.bh ?? 1} CF ${value?.cf ?? 40}${value?.cfMax === undefined ? '' : `/${value.cfMax}`}`;
   if (detail) {
     context.font = `${Math.max(7, size * 0.27)}px system-ui, sans-serif`;
     context.fillText(detail, center.x, center.y + size * 0.23);
@@ -357,6 +357,12 @@ export function initializeBoard(canvas, initialMap = {}) {
       camera.scale = 1;
       camera.panX = 0;
       camera.panY = 0;
+      cache.clear();
+      scheduleDraw();
+    },
+    // Unlike setMap this keeps the camera, so terrain edits during a game don't jump the view.
+    updateTerrain(hexes) {
+      map.hexes = hexes;
       cache.clear();
       scheduleDraw();
     },

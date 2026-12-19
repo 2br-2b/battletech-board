@@ -51,6 +51,20 @@
         <button id="leave-game" type="button">Leave room</button>
       </div>
       <div id="seat-picker" class="seat-picker" hidden></div>
+      <section id="terrain-panel" class="editor-toolbar" hidden aria-label="Terrain edit tools">
+        <label>Tool <select id="editor-tool">
+          <option value="paint">Paint terrain</option><option value="elevation">Set elevation</option>
+          <option value="erase">Erase</option><option value="fill">Fill</option>
+          <option value="rectangle">Rectangle fill</option><option value="eyedropper">Eyedropper</option>
+          <option value="pan">Pan board</option>
+        </select></label>
+        <label>Terrain <select id="terrain-type"></select></label>
+        <label>Elevation <select id="elevation"></select></label>
+        <label>Paint mode <select id="paint-mode"><option value="both">Terrain + elevation</option><option value="terrain">Terrain only</option><option value="elevation">Elevation only</option></select></label>
+        <label>Building height <select id="building-height"></select></label>
+        <label>Building CF <input id="building-cf" type="number" min="0" step="1" value="40"></label>
+        <p class="hint">Edits change this game only; map files are never modified.</p>
+      </section>
       <div class="board-layout">
         <aside class="toolbar" aria-label="Board tools">
           <button type="button" data-tool="select" aria-pressed="true">Select / move</button>
