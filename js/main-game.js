@@ -1,7 +1,8 @@
-import { canChange, createGame, addSeat, serializeGame } from './state.js';
+import { canChange, createGame, getTerrain, addSeat, serializeGame } from './state.js';
 import { createMap } from './mapeditor.js';
 import { createSeatToken, loadStartingMap, reopenSavedGame } from './lobby.js';
-import { isInsideMap } from './hex.js';
+import { isInsideMap, label } from './hex.js';
+import { terrainInfo } from './terrain.js';
 import { applyClimateStyles, fillClimateSelect, initThemePicker } from './appearance.js';
 import { climateInfo } from './climates.js';
 import { initializeBoard } from './render.js';
@@ -59,6 +60,7 @@ const placeName = document.querySelector('#place-name');
 const placeDescription = document.querySelector('#place-desc');
 let boardTool = 'select';
 let drag = null;
+let cursor = null;
 let lockedDragStart = null;
 let connectionStale = false;
 let toolEnd = null;
@@ -165,6 +167,70 @@ function itemAt(hex) {
   return piece ? { kind: 'piece', item: piece } : null;
 }
 
+function selectItemAt(hex, focus = false) {
+  const found = itemAt(hex);
+  if (!found) return null;
+  selectedId = found.item.id;
+  openItemPopup({
+    kind: found.kind,
+    item: found.item,
+    getState: () => gameState,
+    actor: currentActor(),
+    apply: applyAction,
+    onDeleted: () => { selectedId = null; },
+    focus,
+  });
+  return found;
+}
+
+// Keyboard route: the cursor walks the hexes, Enter does what a tap does, M moves the selected item.
+function describeCursor() {
+  const { col, row } = cursor;
+  const terrain = getTerrain(gameState.map, col, row);
+  const found = itemAt(cursor);
+  const occupant = found ? `, ${found.item.name}, seat ${found.item.seat}` : '';
+  document.querySelector('#cursor-readout').textContent = `Hex ${label(cursor)}, ${terrainInfo(terrain.t).label}, elevation ${terrain.e}${occupant}`;
+}
+
+function moveCursor(dCol, dRow) {
+  const { width, height } = gameState.map;
+  cursor = {
+    col: Math.max(0, Math.min(width - 1, (cursor?.col ?? Math.floor(width / 2)) + dCol)),
+    row: Math.max(0, Math.min(height - 1, (cursor?.row ?? Math.floor(height / 2)) + dRow)),
+  };
+  board.setEntities({ cursor });
+  describeCursor();
+}
+
+function activateCursor() {
+  if (placement || isMeasuringTool()) {
+    tapHex(cursor);
+    return;
+  }
+  if (!selectItemAt(cursor, true)) showToast('Nothing on this hex.');
+}
+
+function moveSelectedToCursor() {
+  const found = [...gameState.pieces, ...gameState.markers].find(item => item.id === selectedId);
+  if (!found) {
+    showToast('Select a piece or marker first (Enter on its hex).');
+    return;
+  }
+  const isPiece = gameState.pieces.includes(found);
+  applyAction({ type: isPiece ? 'pieceMove' : 'markerMove', id: found.id, c: cursor.col, r: cursor.row });
+}
+
+function handleBoardKey(event) {
+  if (!gameState || event.ctrlKey || event.metaKey || event.altKey) return;
+  const steps = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const key = event.key;
+  if (steps[key]) moveCursor(...steps[key]);
+  else if (key === 'Enter' || key === ' ') { if (!cursor) moveCursor(0, 0); activateCursor(); }
+  else if (key.toLowerCase() === 'm' && cursor) moveSelectedToCursor();
+  else return;
+  event.preventDefault();
+}
+
 function beginPlacement(kind) {
   if (role !== 'host' && role !== 'seat') {
     showToast('Join a player seat before adding board items.');
@@ -263,7 +329,31 @@ function isMeasuringTool() {
   return boardTool === 'measure' || boardTool === 'los';
 }
 
+function tapHex(hex) {
+  if (!gameState || !isInsideMap(hex, gameState.map.width, gameState.map.height)) return;
+  if (isMeasuringTool()) {
+    tools.pick(hex);
+    return;
+  }
+  if (placement) {
+    const action = placement.kind === 'piece'
+      ? { type: 'pieceAdd', name: placement.name, c: hex.col, r: hex.row }
+      : { type: 'markerAdd', name: placement.name, description: placement.description, c: hex.col, r: hex.row };
+    placement = null;
+    boardTool = 'select';
+    updateToolButtons();
+    applyAction(action);
+    return;
+  }
+  selectedId = null;
+  closePopup();
+  board.setEntities({ selectedId, previews: [] });
+}
+
 function attachGameInput() {
+  canvas.addEventListener('keydown', handleBoardKey);
+  canvas.addEventListener('focus', () => { if (gameState) moveCursor(0, 0); });
+  canvas.addEventListener('blur', () => board.setEntities({ cursor: null }));
   board.setInputHandlers({
     shouldEdit(_event, hex) {
       if (isTerrainTool()) return !paintTool.isPanning();
@@ -280,19 +370,9 @@ function attachGameInput() {
         toolEnd = tools.grabbedEnd(hex);
         return;
       }
-      const found = itemAt(hex);
+      const found = selectItemAt(hex);
       if (!found) return;
-      selectedId = found.item.id;
-      openItemPopup({
-        kind: found.kind,
-        item: found.item,
-        getState: () => gameState,
-        actor: currentActor(),
-        apply: applyAction,
-        onDeleted: () => { selectedId = null; },
-      });
-      const actor = currentActor();
-      drag = canChange(actor, found.item) ? { kind: found.kind, id: found.item.id, c: found.item.c, r: found.item.r } : null;
+      drag = canChange(currentActor(), found.item) ? { kind: found.kind, id: found.item.id, c: found.item.c, r: found.item.r } : null;
       lockedDragStart = drag ? null : { c: found.item.c, r: found.item.r };
       showPreviews();
     },
@@ -329,26 +409,7 @@ function attachGameInput() {
           || (hex.col === moving.c && hex.row === moving.r)) return;
       applyAction({ type: moving.kind === 'piece' ? 'pieceMove' : 'markerMove', id: moving.id, c: hex.col, r: hex.row });
     },
-    onTap(hex) {
-      if (!gameState || !isInsideMap(hex, gameState.map.width, gameState.map.height)) return;
-      if (isMeasuringTool()) {
-        tools.pick(hex);
-        return;
-      }
-      if (placement) {
-        const action = placement.kind === 'piece'
-          ? { type: 'pieceAdd', name: placement.name, c: hex.col, r: hex.row }
-          : { type: 'markerAdd', name: placement.name, description: placement.description, c: hex.col, r: hex.row };
-        placement = null;
-        boardTool = 'select';
-        updateToolButtons();
-        applyAction(action);
-        return;
-      }
-      selectedId = null;
-      closePopup();
-      board.setEntities({ selectedId, previews: [] });
-    },
+    onTap: tapHex,
   });
 }
 
@@ -528,6 +589,7 @@ function leaveGame() {
   hostNetwork = null;
   clientNetwork = null;
   gameState = null;
+  cursor = null;
   role = '';
   localSeat = null;
   seatChoices = [];

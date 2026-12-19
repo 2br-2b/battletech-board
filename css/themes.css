@@ -82,8 +82,8 @@
 [data-theme="corkboard"] {
   color-scheme: dark;
   --font: system-ui, sans-serif; --heading-font: Georgia, 'Iowan Old Style', 'Times New Roman', serif; --heading-style: normal;
-  --bg: #8a6a46; --surface: #f8f1e0; --surface2: #efe4cb; --border: #6b4f31;
-  --accent: #b3262e; --accent-dim: #e2b9b3; --accent-bright: #d03a42; --on-accent: #ffffff;
+  --bg: #e0c9a2; --surface: #f8f1e0; --surface2: #efe4cb; --border: #6b4f31;
+  --accent: #b3262e; --accent-dim: #e2b9b3; --accent-bright: #b8262e; --on-accent: #ffffff;
   --text: #2a1d10; --text-dim: #5f4a30; --danger: #a01e24; --warn: #8a5a00;
   --radius: 3px; --bw: 2px; --shadow: 0 4px 10px #3a240e66;
 }

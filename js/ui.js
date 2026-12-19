@@ -65,10 +65,13 @@ function addPopupField(parent, title, control) {
 }
 
 export function closePopup() {
-  document.querySelector('#popup').hidden = true;
+  const popup = document.querySelector('#popup');
+  const hadFocus = popup.contains(document.activeElement);
+  popup.hidden = true;
+  if (hadFocus) document.querySelector('#board').focus();
 }
 
-export function openItemPopup({ kind, item, getState, actor, apply, onDeleted }) {
+export function openItemPopup({ kind, item, getState, actor, apply, onDeleted, focus = false }) {
   const state = getState();
   const popup = document.querySelector('#popup');
   popup.replaceChildren();
@@ -84,6 +87,10 @@ export function openItemPopup({ kind, item, getState, actor, apply, onDeleted })
   close.addEventListener('click', closePopup);
   titleRow.append(title, close);
   popup.append(titleRow);
+  if (focus) {
+    title.tabIndex = -1;
+    title.focus();
+  }
 
   const seat = state.seats.find(value => value.seat === item.seat);
   const owner = document.createElement('p');

@@ -255,6 +255,7 @@ function drawEntities(context, entities, size) {
   const pieces = entities.pieces ?? [];
   const markers = entities.markers ?? [];
   const previews = entities.previews ?? [];
+  const cursor = entities.cursor;
   for (const piece of pieces) {
     const center = hexToPixel({ col: piece.c, row: piece.r }, size);
     drawPiece(context, piece, center, size, piece.id === entities.selectedId);
@@ -272,6 +273,18 @@ function drawEntities(context, entities, size) {
     const center = following ? { x: preview.x, y: preview.y } : hexToPixel({ col: preview.c, row: preview.r }, size);
     if ('facing' in item) drawPiece(context, item, center, size, false, 0.45);
     else drawMarker(context, { ...item, shared: pieces.some(piece => piece.c === preview.c && piece.r === preview.r) }, center, size, false, 0.45);
+  }
+  if (cursor) {
+    const center = hexToPixel({ col: cursor.col, row: cursor.row }, size);
+    polygon(context, center, size - 2);
+    // Widths are in device pixels so the cursor stays visible at any zoom.
+    const pixel = 1 / Math.hypot(context.getTransform().a, context.getTransform().b);
+    context.lineWidth = 5 * pixel;
+    context.strokeStyle = '#fff';
+    context.stroke();
+    context.lineWidth = 2 * pixel;
+    context.strokeStyle = '#000';
+    context.stroke();
   }
 }
 

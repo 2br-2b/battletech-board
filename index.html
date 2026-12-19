@@ -100,10 +100,11 @@
             <label id="place-desc-row">Description (optional) <input id="place-desc" maxlength="500" autocomplete="off"></label>
             <div class="button-row"><button type="submit" class="primary">Place on a hex</button><button type="button" id="place-cancel">Cancel</button></div>
           </form>
-          <canvas id="board" aria-label="BattleTech hex board"></canvas>
+          <canvas id="board" tabindex="0" role="application" aria-roledescription="hex board" aria-label="BattleTech hex board. Arrow keys move the cursor, Enter selects or places, M moves the selected item to the cursor." aria-describedby="cursor-readout"></canvas>
+          <p id="cursor-readout" class="sr-only" aria-live="polite"></p>
         </div>
         <aside id="side-panel" class="side-panel" aria-label="Players and legend">
-          <section><h2>Players</h2><div id="seats"></div></section>
+          <section><h2>Players</h2><div id="seats" aria-live="polite"></div></section>
           <section><h2>Tool results</h2><label class="checkbox-label"><input id="share-tool" type="checkbox"> Share with everyone</label><div id="tool-results" aria-live="polite"></div></section>
           <section><h2>Legend</h2><div id="legend"></div></section>
         </aside>

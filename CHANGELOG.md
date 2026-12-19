@@ -9,6 +9,8 @@ Dates are 2026. Newest first.
 - Added: the host can release its own seat, keep host powers, and take a free seat later. Saves record the host's seat (#11).
 - Fixed: dragging someone else's piece shows a toast; clients see the roster as offline while reconnecting (#16).
 - Added: other players' drag ghosts follow the pointer; `DESIGN.md` now says messages use `type` (#12, #14).
+- Added: keyboard route on the board (arrow keys move a cursor, Enter selects or places, M moves the selected item), cursor read-out and seat list announced to screen readers, popup focus moves in and returns to the board (#17).
+- Fixed: corkboard theme text contrast.
 - Changed: GitHub Actions bumped to current major versions (#20).
 
 ## 19 Dec
