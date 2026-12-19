@@ -47,7 +47,8 @@ export function attachBoardInput(canvas, camera, redraw, handlers = {}) {
 
   canvas.addEventListener('pointermove', event => {
     if (editPointer === event.pointerId) {
-      handlers.onMove?.(handlers.toHex?.(localPoint(event)));
+      const point = localPoint(event);
+      handlers.onMove?.(handlers.toHex?.(point), camera.screenToWorld(point));
       event.preventDefault();
       return;
     }

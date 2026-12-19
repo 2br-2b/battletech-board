@@ -266,8 +266,10 @@ function drawEntities(context, entities, size) {
   }
   for (const preview of previews) {
     const item = [...pieces, ...markers].find(value => value.id === preview.id);
-    if (!item || (item.c === preview.c && item.r === preview.r)) continue;
-    const center = hexToPixel({ col: preview.c, row: preview.r }, size);
+    const following = Number.isFinite(preview.x) && Number.isFinite(preview.y);
+    if (!item || (!following && item.c === preview.c && item.r === preview.r)) continue;
+    // x and y are the other player's pointer, so the ghost glides instead of hopping between hexes.
+    const center = following ? { x: preview.x, y: preview.y } : hexToPixel({ col: preview.c, row: preview.r }, size);
     if ('facing' in item) drawPiece(context, item, center, size, false, 0.45);
     else drawMarker(context, { ...item, shared: pieces.some(piece => piece.c === preview.c && piece.r === preview.r) }, center, size, false, 0.45);
   }

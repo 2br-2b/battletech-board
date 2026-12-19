@@ -302,7 +302,7 @@ function attachGameInput() {
       lockedDragStart = drag ? null : { c: found.item.c, r: found.item.r };
       showPreviews();
     },
-    onMove(hex) {
+    onMove(hex, world) {
       if (scratchMap) {
         paintTool.move(hex);
         return;
@@ -314,7 +314,7 @@ function attachGameInput() {
       if (!drag || !isInsideMap(hex, gameState.map.width, gameState.map.height)) return;
       drag.preview = { id: drag.id, c: hex.col, r: hex.row };
       showPreviews();
-      sendLiveDrag(drag.preview);
+      sendLiveDrag({ ...drag.preview, x: Math.round(world.x), y: Math.round(world.y) });
     },
     onEnd(hex) {
       if (scratchMap) {
@@ -366,7 +366,7 @@ function updateStatus(kind, message) {
 
 function liveCallbacks() {
   return {
-    onDrag: drag => showRemoteDrag({ id: drag.id, c: drag.c, r: drag.r }),
+    onDrag: drag => showRemoteDrag({ id: drag.id, c: drag.c, r: drag.r, x: drag.x, y: drag.y }),
     onToolShare: overlay => tools.setRemote(overlay, overlay.seat ? seatColor(overlay.seat) : NEUTRAL_TOOL_COLOR),
     onToolClear: seat => tools.clearRemote(seat),
   };

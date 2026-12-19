@@ -148,6 +148,7 @@ export function createHostNetwork(initialState, callbacks = {}) {
     const item = [...state.pieces, ...state.markers].find(value => value.id === message.id);
     if (!item || item.seat !== details.seat || !isInsideMap({ col: message.c, row: message.r }, state.map.width, state.map.height)) return;
     const drag = { id: item.id, c: message.c, r: message.r, seat: details.seat };
+    if (Number.isFinite(message.x) && Number.isFinite(message.y) && Math.abs(message.x) < 1e5 && Math.abs(message.y) < 1e5) Object.assign(drag, { x: message.x, y: message.y });
     callbacks.onDrag?.(drag, connection);
     broadcast({ type: 'drag', drag }, connection);
   }

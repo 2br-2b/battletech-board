@@ -289,7 +289,7 @@ Both tools are available to **everyone including spectators**. Results are **pri
 
 Clients send **requests**; the host validates (shape, types, bounds, permission, limits, occupancy), applies via the reducer in `state.js`, increments `seq`, and broadcasts the resulting **action** to everyone including the requester. Clients never mutate state locally except by applying broadcast actions (optimistic drag preview excepted).
 
-Message types (all JSON, each with `t` type field):
+Message types (all JSON, each with a `type` field; the first build used `t` but `type` is what the code and saves use):
 
 - Session: `hello`, `welcome` (includes full snapshot + your role/seat), `seatClaim`, `seatRelease`, `seatUpdate`, `kick` (host), `ping`/`pong` every 5 s.
 - Actions: `pieceAdd`, `pieceUpdate` (partial fields), `pieceMove`, `pieceRemove`, `markerAdd`, `markerUpdate`, `markerMove`, `markerRemove`, `terrainSet` (batch of hex changes, host only), `buildingCf` (host only), `playerName`.
