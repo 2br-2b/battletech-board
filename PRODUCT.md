@@ -24,7 +24,7 @@ No server we operate: the host's browser is authoritative and players connect pe
 - Host tab must stay open and visible. The host autosaves to localStorage and can resume after an accidental close.
 - Players pick a seat, reconnect automatically in the same browser, and the host can Release or Kick seats.
 - Map files (`*.btmap.json`) hold terrain only. Game saves (`*.btgame.json`) hold everything, including private seat tokens.
-- Deployed as static files to GitHub Pages and as a container image (nginx) at https://bt-map.theboxofwires.com. The editor works offline after one visit via a service worker.
+- Deployed as static files to GitHub Pages and as a container image (nginx). The editor works offline after one visit via a service worker.
 
 ## Capabilities and Constraints
 

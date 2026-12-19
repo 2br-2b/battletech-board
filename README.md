@@ -2,9 +2,8 @@
 
 A browser-based classic BattleTech tabletop board and map editor. It is a shared board, not a rules engine: players handle record sheets, movement, attacks, heat, and damage outside the app.
 
-- **Play / host:** https://bt-map.theboxofwires.com
+- **Play / host:** https://bennywoolbert.github.io/battletech-board/
 - **GitHub:** https://github.com/BennyWoolbert/battletech-board
-- **GitHub Pages:** https://bennywoolbert.github.io/battletech-board/
 - **Map editor:** `/editor.html`
 
 ## How to play
