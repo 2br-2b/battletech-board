@@ -8,6 +8,7 @@ Dates are 2026. Newest first.
 - Fixed: on phones the Players panel sits under the board instead of covering it, and the top bar fits on one row (#27, #28).
 - Added: the host can release its own seat, keep host powers, and take a free seat later. Saves record the host's seat (#11).
 - Fixed: dragging someone else's piece shows a toast; clients see the roster as offline while reconnecting (#16).
+- Added: other players' drag ghosts follow the pointer; `DESIGN.md` now says messages use `type` (#12, #14).
 - Changed: GitHub Actions bumped to current major versions (#20).
 
 ## 19 Dec
