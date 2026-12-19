@@ -11,11 +11,12 @@ export function showToast(message) {
   showToast.timer = setTimeout(() => toast.classList.remove('visible'), 3500);
 }
 
+// Clients receive blanked tokens, so a seat counts as taken when it has a player name too.
 export function renderSeats(state, hostControls = null) {
   const container = document.querySelector('#seats');
   container.replaceChildren();
   for (let seat = 1; seat <= 4; seat += 1) {
-    const entry = state?.seats.find(value => value.seat === seat && value.token);
+    const entry = state?.seats.find(value => value.seat === seat && (value.token || value.playerName));
     const row = document.createElement('div');
     row.className = 'seat-row';
     const color = document.createElement('span');
