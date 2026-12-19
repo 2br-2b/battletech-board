@@ -1,6 +1,6 @@
-import { canChange, createGame, addSeat, parseGameText, serializeGame } from './state.js';
+import { canChange, createGame, addSeat, serializeGame } from './state.js';
 import { createMap } from './mapeditor.js';
-import { parseMapText } from './mapfile.js';
+import { createSeatToken, loadStartingMap, reopenSavedGame } from './lobby.js';
 import { isInsideMap } from './hex.js';
 import { applyClimateStyles, fillClimateSelect, initThemePicker } from './appearance.js';
 import { climateInfo } from './climates.js';
@@ -65,12 +65,6 @@ let toolEnd = null;
 let scratchMap = null;
 const remoteDrags = new Map();
 let lastDragSentAt = 0;
-
-function createSeatToken() {
-  const bytes = new Uint8Array(24);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
-}
 
 function refreshSeats() {
   renderSeats(gameState, connectionStale, role === 'host' ? {
@@ -426,42 +420,6 @@ function clientCallbacks(asSpectator) {
   };
 }
 
-async function loadStartingMap(source) {
-  if (source === 'blank') return createMap();
-  if (source === 'sample') {
-    const response = await fetch(new URL('../samples/sample-map.btmap.json', import.meta.url));
-    if (!response.ok) throw new Error(`Sample map could not be loaded (${response.status}).`);
-    const result = parseMapText(await response.text());
-    if (result.errors.length) throw new Error(result.errors.join(' '));
-    return result.map;
-  }
-  if (source === 'map-file') {
-    const file = document.querySelector('#host-map-file').files?.[0];
-    if (!file) throw new Error('Choose a map file first.');
-    const result = parseMapText(await file.text());
-    if (result.errors.length) throw new Error(result.errors.join(' '));
-    return result.map;
-  }
-  if (source === 'game-file') {
-    const file = document.querySelector('#host-game-file').files?.[0];
-    if (!file) throw new Error('Choose a game save first.');
-    const result = parseGameText(await file.text());
-    if (result.errors.length) throw new Error(result.errors.join(' '));
-    return result.game;
-  }
-  throw new Error('Choose a supported starting board.');
-}
-
-// Nobody is connected right after a load; players come back through their seat tokens.
-function reopenSavedGame(game, hostSeatNumber, hostName) {
-  const seats = game.seats.map(seat => ({ ...seat, connected: false }));
-  if (hostSeatNumber === null) return { ...game, seats };
-  const hostSeat = seats.find(seat => seat.seat === hostSeatNumber);
-  if (!hostSeat) return addSeat({ ...game, seats }, hostSeatNumber, hostName, createSeatToken());
-  Object.assign(hostSeat, { playerName: hostName, connected: true, token: hostSeat.token || createSeatToken() });
-  return { ...game, seats };
-}
-
 function openRoom(game, hostSeat = 1) {
   gameState = game;
   role = 'host';
@@ -524,9 +482,12 @@ async function startHostedGame() {
     const source = document.querySelector('#start-source').value;
     const hostName = document.querySelector('#player-name').value.trim().slice(0, 24) || 'Host';
     const loaded = await loadStartingMap(source);
-    openRoom(source === 'game-file'
-      ? reopenSavedGame(loaded, hostName)
-      : addSeat(createGame(loaded, createRoomCode()), 1, hostName, createSeatToken()));
+    if (source === 'game-file') {
+      const hostSeat = loaded.hostSeat === undefined ? 1 : loaded.hostSeat;
+      openRoom(reopenSavedGame(loaded, hostSeat, hostName), hostSeat);
+    } else {
+      openRoom(addSeat(createGame(loaded, createRoomCode()), 1, hostName, createSeatToken()));
+    }
   } catch (error) {
     showToast(error.message);
     updateStatus('error', error.message);
