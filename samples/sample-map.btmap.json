@@ -1,0 +1,32 @@
+{
+  "format": "btmap",
+  "version": 1,
+  "name": "Highland Lake",
+  "width": 30,
+  "height": 34,
+  "sheet": { "cols": 15, "rows": 17 },
+  "hexes": [
+    { "c": 5, "r": 8, "t": "lightWoods", "e": 1 },
+    { "c": 6, "r": 8, "t": "lightWoods", "e": 1 },
+    { "c": 7, "r": 8, "t": "heavyWoods", "e": 2 },
+    { "c": 8, "r": 8, "t": "heavyWoods", "e": 2 },
+    { "c": 9, "r": 8, "t": "rough", "e": 2 },
+    { "c": 10, "r": 8, "t": "rough", "e": 1 },
+    { "c": 5, "r": 9, "t": "lightWoods", "e": 1 },
+    { "c": 6, "r": 9, "t": "water1", "e": 0 },
+    { "c": 7, "r": 9, "t": "water2", "e": 0 },
+    { "c": 8, "r": 9, "t": "water2", "e": 0 },
+    { "c": 9, "r": 9, "t": "water1", "e": 0 },
+    { "c": 10, "r": 9, "t": "rough", "e": 1 },
+    { "c": 5, "r": 10, "t": "rough", "e": 0 },
+    { "c": 6, "r": 10, "t": "water1", "e": 0 },
+    { "c": 7, "r": 10, "t": "water1", "e": 0 },
+    { "c": 8, "r": 10, "t": "water1", "e": 0 },
+    { "c": 9, "r": 10, "t": "water1", "e": 0 },
+    { "c": 10, "r": 10, "t": "rough", "e": 0 },
+    { "c": 12, "r": 12, "t": "building", "e": 1, "bh": 2, "cf": 40 },
+    { "c": 13, "r": 12, "t": "building", "e": 1, "bh": 2, "cf": 40 },
+    { "c": 12, "r": 13, "t": "building", "e": 1, "bh": 2, "cf": 40 },
+    { "c": 13, "r": 13, "t": "building", "e": 1, "bh": 2, "cf": 40 }
+  ]
+}

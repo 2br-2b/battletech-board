@@ -6,6 +6,7 @@ export const MAPSHEET_COLUMNS = 15;
 export const MAPSHEET_ROWS = 17;
 export const MAX_MAP_FILE_BYTES = 1024 * 1024;
 export const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const PEER_OPTIONS = Object.freeze({ host: '0.peerjs.com', port: 443, path: '/', secure: true, key: 'peerjs' });
 export const SEAT_COLORS = ['#0072B2', '#D55E00', '#009E73', '#CC79A7'];
 export const MAX_PIECES_PER_SEAT = 12;
 export const MAX_MARKERS_PER_SEAT = 12;
