@@ -170,7 +170,6 @@ export function createHostNetwork(initialState, callbacks = {}) {
           state = setSeat(state, seat, details.playerName || 'Player', joinToken);
           details.seat = seat;
           details.role = 'seat';
-          localStorage.setItem(`btbrd.token.${state.roomCode}`, joinToken);
           send(connection, snapshot(state, 'seat', seat, joinToken));
           broadcastSnapshot();
           break;

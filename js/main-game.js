@@ -1,10 +1,10 @@
-import { canChange, createGame, addSeat, getTerrain, parseGameText, serializeGame } from './state.js';
+import { canChange, createGame, addSeat, parseGameText, serializeGame } from './state.js';
 import { createMap } from './mapeditor.js';
 import { parseMapText } from './mapfile.js';
-import { isInsideMap, label } from './hex.js';
+import { isInsideMap } from './hex.js';
 import { initializeBoard } from './render.js';
-import { contrastColor, facingVector, modifierForMode, movementSquare, rotateFacing, seatColor } from './pieces.js';
-import { terrainInfo } from './terrain.js';
+import { contrastColor, facingVector, movementSquare, seatColor } from './pieces.js';
+import { closePopup, openItemPopup, renderSeatPicker, renderSeats, showToast } from './ui.js';
 import { GAME_STORAGE_KEY, clearGameAutosave, createAutosaver, downloadText, readGameAutosave } from './storage.js';
 import { NEUTRAL_TOOL_COLOR, createToolController } from './toolcontroller.js';
 import { createPaintTool, getBrushControls } from './painttool.js';
@@ -16,7 +16,6 @@ const canvas = document.querySelector('#board');
 const lobby = document.querySelector('#lobby');
 const gameShell = document.querySelector('#game-shell');
 const statusText = document.querySelector('#connection-status');
-const toast = document.querySelector('#toast');
 const board = initializeBoard(canvas, createMap());
 const autosaver = createAutosaver(GAME_STORAGE_KEY, () => serializeGame(hostNetwork.getState()), saved => {
   autosaveFailed = !saved;
@@ -60,19 +59,35 @@ function createSeatToken() {
   return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
 }
 
-function showToast(message) {
-  toast.textContent = message;
-  toast.classList.add('visible');
-  clearTimeout(showToast.timer);
-  showToast.timer = setTimeout(() => toast.classList.remove('visible'), 3500);
+function refreshSeats() {
+  renderSeats(gameState, role === 'host' ? {
+    onRelease: seat => hostNetwork.releaseSeat(seat),
+    onKick: seat => {
+      hostNetwork.kick(seat);
+      hostNetwork.releaseSeat(seat);
+    },
+  } : null);
+}
+
+function refreshSeatPicker() {
+  renderSeatPicker({
+    visible: role === 'pending',
+    choices: seatChoices,
+    onChoose: seat => clientNetwork?.chooseSeat(seat),
+    onSpectate: () => clientNetwork?.spectate(),
+  });
+}
+
+function currentActor() {
+  return role === 'host' ? { host: true, seat: localSeat } : { seat: localSeat };
 }
 
 function showGame() {
   lobby.hidden = true;
   gameShell.hidden = false;
   renderState();
-  renderSeats();
-  renderSeatPicker();
+  refreshSeats();
+  refreshSeatPicker();
   document.querySelector('#terrain-mode').hidden = role !== 'host';
   document.querySelector('#save-game').hidden = role !== 'host';
   for (const button of document.querySelectorAll('[data-tool="add-piece"], [data-tool="add-marker"]')) {
@@ -103,56 +118,7 @@ function renderState() {
   }));
   const markers = gameState.markers.map(marker => ({ ...marker, color: seatColor(marker.seat) }));
   board.setEntities({ pieces, markers, previews: allPreviews(), selectedId });
-  renderSeats();
-}
-
-function renderSeats() {
-  const container = document.querySelector('#seats');
-  if (!container) return;
-  container.replaceChildren();
-  for (let seat = 1; seat <= 4; seat += 1) {
-    const entry = gameState?.seats.find(value => value.seat === seat);
-    const row = document.createElement('div');
-    row.className = 'seat-row';
-    const color = document.createElement('span');
-    color.className = 'seat-color';
-    color.style.backgroundColor = seatColor(seat);
-    color.setAttribute('aria-hidden', 'true');
-    const label = document.createElement('span');
-    label.textContent = entry
-      ? `Seat ${seat} · ${entry.playerName || 'Reserved'} · ${entry.connected ? 'connected' : 'away'}`
-      : `Seat ${seat} · available`;
-    row.append(color, label);
-    container.append(row);
-  }
-}
-
-function renderSeatPicker() {
-  const picker = document.querySelector('#seat-picker');
-  picker.replaceChildren();
-  picker.hidden = role !== 'pending';
-  if (picker.hidden) return;
-  const prompt = document.createElement('span');
-  prompt.textContent = 'Choose an available seat or spectate:';
-  picker.append(prompt);
-  for (const seat of seatChoices) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = `Seat ${seat}`;
-    button.addEventListener('click', () => clientNetwork?.chooseSeat(seat));
-    picker.append(button);
-  }
-  const spectate = document.createElement('button');
-  spectate.type = 'button';
-  spectate.textContent = 'Spectate';
-  spectate.addEventListener('click', () => clientNetwork?.spectate());
-  picker.append(spectate);
-}
-
-function addPopupField(parent, title, control) {
-  const field = document.createElement('label');
-  field.append(document.createTextNode(title), control);
-  parent.append(field);
+  refreshSeats();
 }
 
 function applyAction(action) {
@@ -162,134 +128,6 @@ function applyAction(action) {
     else throw new Error('Only players can change game items.');
   } catch (error) {
     showToast(error.message);
-  }
-}
-
-function closePopup() {
-  document.querySelector('#popup').hidden = true;
-}
-
-function openItemPopup(kind, item) {
-  const popup = document.querySelector('#popup');
-  popup.replaceChildren();
-  popup.hidden = false;
-  const titleRow = document.createElement('div');
-  titleRow.className = 'popup-title-row';
-  const title = document.createElement('h2');
-  title.id = 'popup-title';
-  title.textContent = item.name;
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.textContent = 'Close';
-  close.addEventListener('click', closePopup);
-  titleRow.append(title, close);
-  popup.append(titleRow);
-
-  const seat = gameState.seats.find(value => value.seat === item.seat);
-  const owner = document.createElement('p');
-  owner.textContent = `Seat ${item.seat} · ${seat?.playerName || 'Unknown player'} · ${label({ col: item.c, row: item.r })}`;
-  popup.append(owner);
-  const terrain = getTerrain(gameState.map, item.c, item.r);
-  const terrainLine = document.createElement('p');
-  terrainLine.textContent = `${terrainInfo(terrain.t).label} · elevation ${terrain.e}${terrain.t === 'building' ? ` · height ${terrain.bh} · CF ${terrain.cf}/${terrain.cfMax}` : ''}`;
-  popup.append(terrainLine);
-  if (terrainInfo(terrain.t).note) {
-    const note = document.createElement('p');
-    note.textContent = terrainInfo(terrain.t).note;
-    popup.append(note);
-  }
-
-  const actor = role === 'host' ? { host: true, seat: localSeat } : { seat: localSeat };
-  const editable = canChange(actor, item);
-  if (kind === 'piece') {
-    if (editable) {
-      const name = document.createElement('input');
-      name.maxLength = 24;
-      name.value = item.name;
-      name.addEventListener('change', () => applyAction({ type: 'pieceUpdate', id: item.id, fields: { name: name.value } }));
-      addPopupField(popup, 'Name', name);
-      const mode = document.createElement('select');
-      for (const value of ['none', 'walk', 'run', 'jump', 'prone']) {
-        const option = document.createElement('option');
-        option.value = value;
-        option.textContent = value[0].toUpperCase() + value.slice(1);
-        mode.append(option);
-      }
-      mode.value = item.mode;
-      const attack = document.createElement('input');
-      attack.type = 'number';
-      attack.step = '1';
-      attack.value = String(item.attackMod);
-      mode.addEventListener('change', () => {
-        attack.value = String(modifierForMode(mode.value));
-        applyAction({ type: 'pieceUpdate', id: item.id, fields: { mode: mode.value } });
-      });
-      addPopupField(popup, 'Movement mode', mode);
-      const tmm = document.createElement('input');
-      tmm.type = 'number';
-      tmm.min = '-2';
-      tmm.max = '9';
-      tmm.step = '1';
-      tmm.value = String(item.tmm);
-      tmm.addEventListener('change', () => applyAction({ type: 'pieceUpdate', id: item.id, fields: { tmm: Number(tmm.value) } }));
-      addPopupField(popup, 'TMM', tmm);
-      attack.addEventListener('change', () => applyAction({ type: 'pieceUpdate', id: item.id, fields: { attackMod: Number(attack.value) } }));
-      addPopupField(popup, 'Attack modifier', attack);
-      const rotate = document.createElement('div');
-      rotate.className = 'popup-actions';
-      for (const [direction, text] of [[-1, 'Rotate left'], [1, 'Rotate right']]) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = text;
-        button.addEventListener('click', () => {
-          const current = gameState.pieces.find(value => value.id === item.id);
-          if (current) applyAction({ type: 'pieceUpdate', id: item.id, fields: { facing: rotateFacing(current.facing, direction) } });
-        });
-        rotate.append(button);
-      }
-      popup.append(rotate);
-    } else {
-      const details = document.createElement('p');
-      details.textContent = `Movement: ${item.mode} · TMM ${item.tmm} · Attack modifier ${item.attackMod} · Facing ${item.facing}`;
-      popup.append(details);
-    }
-  } else if (editable) {
-    const name = document.createElement('input');
-    name.maxLength = 24;
-    name.value = item.name;
-    name.addEventListener('change', () => applyAction({ type: 'markerUpdate', id: item.id, fields: { name: name.value } }));
-    addPopupField(popup, 'Name', name);
-    const description = document.createElement('textarea');
-    description.maxLength = 500;
-    description.value = item.description;
-    description.addEventListener('change', () => applyAction({ type: 'markerUpdate', id: item.id, fields: { description: description.value } }));
-    addPopupField(popup, 'Description', description);
-  } else {
-    const description = document.createElement('p');
-    description.textContent = item.description;
-    popup.append(description);
-  }
-
-  if (role === 'host' && terrain.t === 'building') {
-    const cf = document.createElement('input');
-    cf.type = 'number';
-    cf.min = '0';
-    cf.max = String(terrain.cfMax);
-    cf.step = '1';
-    cf.value = String(terrain.cf);
-    cf.addEventListener('change', () => applyAction({ type: 'buildingCf', c: item.c, r: item.r, cf: Number(cf.value) }));
-    addPopupField(popup, 'Building current CF', cf);
-  }
-  if (editable) {
-    const remove = document.createElement('button');
-    remove.type = 'button';
-    remove.textContent = kind === 'piece' ? 'Delete piece' : 'Delete marker';
-    remove.addEventListener('click', () => {
-      applyAction({ type: kind === 'piece' ? 'pieceRemove' : 'markerRemove', id: item.id });
-      selectedId = null;
-      closePopup();
-    });
-    popup.append(remove);
   }
 }
 
@@ -400,8 +238,15 @@ function attachGameInput() {
       const found = itemAt(hex);
       if (!found) return;
       selectedId = found.item.id;
-      openItemPopup(found.kind, found.item);
-      const actor = role === 'host' ? { host: true, seat: localSeat } : { seat: localSeat };
+      openItemPopup({
+        kind: found.kind,
+        item: found.item,
+        getState: () => gameState,
+        actor: currentActor(),
+        apply: applyAction,
+        onDeleted: () => { selectedId = null; },
+      });
+      const actor = currentActor();
       drag = canChange(actor, found.item) ? { kind: found.kind, id: found.item.id, c: found.item.c, r: found.item.r } : null;
       showPreviews();
     },
@@ -510,7 +355,7 @@ function clientCallbacks(asSpectator) {
       role = 'pending';
       localSeat = null;
       seatChoices = choices;
-      renderSeatPicker();
+      refreshSeatPicker();
     },
     ...liveCallbacks(),
     onStatus: updateStatus,
