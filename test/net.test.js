@@ -72,3 +72,21 @@ test('welcome snapshots do not disclose reconnect tokens for any seat', () => {
     network.close();
   }
 });
+
+test('seat release returns the accurate available-seat list', () => {
+  globalThis.window = { Peer: FakePeer };
+  let game = createGame(createMap('Test', 5, 5), 'K7M2Q');
+  game = addSeat(game, 1, 'Host', 'host-secret');
+  game = addSeat(game, 2, 'Player', 'player-secret');
+  const network = createHostNetwork(game);
+  try {
+    const connection = new FakeConnection();
+    FakePeer.latest.emit('connection', connection);
+    connection.emit('data', { type: 'hello', name: 'Player', token: 'player-secret' });
+    network.releaseSeat(2);
+    const released = connection.sent.find(message => message.type === 'seatReleased');
+    assert.deepEqual(released.choices, [2, 3, 4]);
+  } finally {
+    network.close();
+  }
+});

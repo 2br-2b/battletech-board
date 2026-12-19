@@ -4,6 +4,8 @@ import { isInsideMap } from './hex.js';
 
 const MAX_MESSAGE_BYTES = 256 * 1024;
 const MAX_MESSAGES_PER_SECOND = 60;
+const ROOM_RECLAIM_MS = 15000;
+const ROOM_RECLAIM_RETRY_MS = 1500;
 
 function token() {
   const bytes = new Uint8Array(24);
@@ -70,7 +72,8 @@ function status(callback, value, detail = '') {
 }
 
 export function createHostNetwork(initialState, callbacks = {}) {
-  const peer = new window.Peer(`btbrd-${initialState.roomCode}`, PEER_OPTIONS);
+  let peer = null;
+  const startedAt = Date.now();
   const connections = new Map();
   let state = initialState;
   let closed = false;
@@ -188,27 +191,40 @@ export function createHostNetwork(initialState, callbacks = {}) {
     }
   }
 
-  peer.on('open', () => status(callbacks.onStatus, 'connected', `Host room ${state.roomCode}`));
-  peer.on('error', error => {
-    const message = error.type === 'unavailable-id' ? 'That room code is already in use. Try another code.' : `Peer connection error: ${error.type ?? 'unknown error'}.`;
-    status(callbacks.onStatus, 'error', message);
-  });
-  peer.on('connection', connection => {
-    const details = { seat: null, role: 'pending', playerName: 'Player', messageTimes: [] };
-    connections.set(connection, details);
-    connection.on('data', message => handleMessage(connection, details, message));
-    connection.on('close', () => {
-      connections.delete(connection);
-      disconnectSeat(details.seat);
+  // After a closed tab the signalling server may hold the old id for a while, so retry before giving up the room code.
+  function openPeer() {
+    peer = new window.Peer(`btbrd-${initialState.roomCode}`, PEER_OPTIONS);
+    peer.on('open', () => status(callbacks.onStatus, 'connected', `Host room ${state.roomCode}`));
+    peer.on('error', error => {
+      if (error.type === 'unavailable-id') {
+        peer.destroy();
+        if (closed) return;
+        if (Date.now() - startedAt < ROOM_RECLAIM_MS) {
+          status(callbacks.onStatus, 'connecting', `Room ${state.roomCode} is still held by the signalling server. Retrying…`);
+          setTimeout(() => { if (!closed) openPeer(); }, ROOM_RECLAIM_RETRY_MS);
+        } else status(callbacks.onStatus, 'room-unavailable', `Room code ${state.roomCode} is still in use.`);
+        return;
+      }
+      status(callbacks.onStatus, 'error', `Peer connection error: ${error.type ?? 'unknown error'}.`);
     });
-    connection.on('error', error => callbacks.onError?.(error));
-  });
-  peer.on('disconnected', () => {
-    if (!closed) {
-      status(callbacks.onStatus, 'reconnecting', 'Reconnecting to signalling…');
-      peer.reconnect();
-    }
-  });
+    peer.on('connection', connection => {
+      const details = { seat: null, role: 'pending', playerName: 'Player', messageTimes: [] };
+      connections.set(connection, details);
+      connection.on('data', message => handleMessage(connection, details, message));
+      connection.on('close', () => {
+        connections.delete(connection);
+        disconnectSeat(details.seat);
+      });
+      connection.on('error', error => callbacks.onError?.(error));
+    });
+    peer.on('disconnected', () => {
+      if (!closed && !peer.destroyed) {
+        status(callbacks.onStatus, 'reconnecting', 'Reconnecting to signalling…');
+        peer.reconnect();
+      }
+    });
+  }
+  openPeer();
   const heartbeat = setInterval(() => broadcast({ type: 'ping', at: Date.now() }), 5000);
 
   return {
@@ -229,14 +245,15 @@ export function createHostNetwork(initialState, callbacks = {}) {
       if (seat === 1) throw new Error('The host seat cannot be released.');
       const row = state.seats.find(item => item.seat === seat);
       if (!row) return;
+      state = { ...state, seq: state.seq + 1, seats: state.seats.map(item => item.seat === seat ? { ...item, token: '', connected: false, playerName: '' } : item) };
+      const choices = freeSeats(state);
       for (const [connection, details] of connections) {
         if (details.seat === seat) {
           details.seat = null;
           details.role = 'pending';
-          send(connection, { type: 'seatReleased' });
+          send(connection, { type: 'seatReleased', choices });
         }
       }
-      state = { ...state, seq: state.seq + 1, seats: state.seats.map(item => item.seat === seat ? { ...item, token: '', connected: false, playerName: '' } : item) };
       broadcastSnapshot();
     },
     kick(seat) {
@@ -339,7 +356,7 @@ export function createClientNetwork(roomCode, name, callbacks = {}) {
         seat = null;
         localStorage.removeItem(`btbrd.token.${roomCode}`);
         updateStatus('choose-seat', 'Your seat was released. Choose another seat or spectate.');
-        callbacks.onSeatReleased?.();
+        callbacks.onSeatReleased?.(message.choices ?? []);
       } else if (message.type === 'kick') {
         updateStatus('host-lost', 'The host removed you from the room.');
         close();
