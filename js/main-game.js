@@ -358,7 +358,14 @@ function clientCallbacks(asSpectator) {
       refreshSeatPicker();
     },
     ...liveCallbacks(),
-    onStatus: updateStatus,
+    onStatus(kind, message) {
+      updateStatus(kind, message);
+      if (kind === 'host-lost') {
+        role = '';
+        localSeat = null;
+        renderSeats(null);
+      }
+    },
     onError: message => showToast(String(message)),
   };
 }

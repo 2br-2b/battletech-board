@@ -398,10 +398,12 @@ export function createClientNetwork(roomCode, name, callbacks = {}) {
   peer = new window.Peer(undefined, PEER_OPTIONS);
   peer.on('open', peerReady);
   peer.on('disconnected', () => {
+    if (closed) return;
     updateStatus('reconnecting', 'Reconnecting to signalling…');
     peer.reconnect();
   });
   peer.on('error', error => {
+    if (closed) return;
     updateStatus('error', error.type === 'peer-unavailable' ? 'Room not found or host is offline.' : `Peer connection error: ${error.type ?? 'unknown error'}.`);
     scheduleReconnect();
   });
