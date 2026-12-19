@@ -1,1 +1,37 @@
-# First boot: set up an empty public repo and publish the scaffold
+# Changelog
+
+Dates are 2026. Newest first.
+
+## Unreleased
+
+- Fixed: the board re-fits when the window is resized, until you zoom or pan (#26).
+- Fixed: on phones the Players panel sits under the board instead of covering it, and the top bar fits on one row (#27, #28).
+- Added: the host can release its own seat, keep host powers, and take a free seat later. Saves record the host's seat (#11).
+- Fixed: dragging someone else's piece shows a toast; clients see the roster as offline while reconnecting (#16).
+- Changed: GitHub Actions bumped to current major versions (#20).
+
+## 19 Dec
+
+- Added: themes, host-set climates, and a one-screen game and editor layout.
+- Added: installable PWA with a web manifest, icons, and an offline shell; the editor opens offline through a service worker.
+- Added: collapsible side panel, with a bottom sheet on phones.
+- Changed: page width capped on very wide windows; the board fits larger screens.
+- Fixed: clients see taken seats even though their snapshots blank the tokens.
+- Fixed: clients reconnect automatically after host silence; the kick message is delivered and kept; a full room is explained.
+- Changed: the repository moved from 2br-2b to BennyWoolbert; links and docs follow it.
+
+## 18 Dec
+
+- Added: game state reducer, pieces and markers, and a sample map.
+- Added: host autosave, resume, and room code reclaim.
+- Added: measure and line-of-sight tools with sharing.
+- Added: live drag ghosts for other participants.
+- Added: the host can edit terrain during a game.
+- Added: host seat release and kick; popup and seat UI split into `ui.js`.
+- Added: keyboard shortcuts and focus styles; docs for hosting, saving and deployment.
+
+## 16 Dec
+
+- Added: scaffold, hex map rendering and the terrain editor.
+- Added: host and room join lifecycle over PeerJS.
+- Fixed: the measure tool's hex distance import; reconnect tokens stay private to each client.
