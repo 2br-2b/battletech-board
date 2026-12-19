@@ -68,4 +68,4 @@ npm test
 - **Host loss:** the host tab is authoritative and its closure ends the live room until the host resumes. There is no host migration.
 - **Spectators** are not capped in code, but each connected browser adds load on the host, so large crowds are best effort.
 - **Live drag** shows the target hex to other players, not the exact pointer position.
-- The optional service worker for opening the editor with no connection is not implemented; the editor keeps working offline once it has loaded.
+- **Offline editor:** after one visit, `sw.js` lets `editor.html` open with no connection. It fetches from the network first and falls back to its cache, so updates still arrive when online; bump `CACHE` in `sw.js` if you ever need to force a reset.

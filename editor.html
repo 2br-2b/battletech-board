@@ -43,5 +43,6 @@
     <output id="toast" aria-live="polite"></output>
   </main>
   <script type="module" src="js/main-editor.js"></script>
+  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>
