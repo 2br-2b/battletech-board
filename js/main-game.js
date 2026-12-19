@@ -3,7 +3,7 @@ import { createMap } from './mapeditor.js';
 import { parseMapText } from './mapfile.js';
 import { isInsideMap } from './hex.js';
 import { initializeBoard } from './render.js';
-import { contrastColor, facingVector, movementSquare, seatColor } from './pieces.js';
+import { contrastColor, facingVector, movementSquare, rotateFacing, seatColor } from './pieces.js';
 import { closePopup, openItemPopup, renderSeatPicker, renderSeats, showToast } from './ui.js';
 import { GAME_STORAGE_KEY, clearGameAutosave, createAutosaver, downloadText, readGameAutosave } from './storage.js';
 import { NEUTRAL_TOOL_COLOR, createToolController } from './toolcontroller.js';
@@ -553,6 +553,15 @@ for (const button of document.querySelectorAll('.toolbar [data-tool]')) {
     }
   });
 }
+document.addEventListener('keydown', event => {
+  if (event.target.matches('input, textarea, select') || event.ctrlKey || event.metaKey || event.altKey) return;
+  const key = event.key.toLowerCase();
+  if (key === 'escape') document.querySelector('#clear-tool').click();
+  const piece = gameState?.pieces.find(item => item.id === selectedId);
+  if ((key === 'q' || key === 'e') && piece && canChange(currentActor(), piece)) {
+    applyAction({ type: 'pieceUpdate', id: piece.id, fields: { facing: rotateFacing(piece.facing, key === 'e' ? 1 : -1) } });
+  }
+});
 document.querySelector('#clear-tool').addEventListener('click', () => {
   placement = null;
   boardTool = 'select';

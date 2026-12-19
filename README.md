@@ -7,36 +7,65 @@ A browser-based classic BattleTech tabletop board and map editor. It is a shared
 - **GitHub Pages:** https://2br-2b.github.io/battletech-board/
 - **Map editor:** `/editor.html`
 
-## Quick start
+## How to play
 
-Open the game page and choose Host, Join, or Spectate. The host keeps the tab open on a desktop/laptop and shares the room code or join link. PeerJS signalling requires an internet connection; peers exchange game data directly. This is intended for a trusted group, not as an authentication boundary.
+### Host a game
+1. Use a desktop or laptop. Open the game page and choose **Host a game**.
+2. Pick a starting board: blank 30 × 34 map, the bundled sample map, a map file from the editor, or a saved game.
+3. Press **Start hosted game**, then **Copy join link** and send it to your players (or give them the 5-character room code).
+4. **Keep the host tab open and visible.** Browsers slow down hidden tabs, which can freeze the game for everyone. If the host tab closes, the game ends until you reopen the page and choose **Resume saved game**.
 
-To run locally, serve the repository root over HTTP (ES modules do not work from `file://`):
+### Join a game
+Open the join link, or enter the room code on the game page. Enter your name, then choose **Join as player** or **Spectate**. You pick a free seat (up to 4 players; the host takes seat 1). If you reload or lose connection, the same browser reclaims your seat and pieces automatically. The host can **Release** a seat (the player picks again) or **Kick** it (disconnect and free the seat) in the Players panel.
+
+### On the board
+- Drag empty board to pan; mouse wheel or two-finger pinch to zoom.
+- **Add piece / Add marker:** enter a name, then tap a hex. Each seat can have 12 pieces and 12 markers, and two pieces can't share a hex.
+- Tap a piece or marker to open its details. Owners (and the host) can edit, rotate (`Q` / `E` keys or the popup buttons), move by dragging, and delete. Other players can read but not change it.
+- The small square beside a piece shows its movement mode (white walk, black run, red jump, yellow prone) and TMM number. The attack modifier appears only in the popup.
+- **Measure** shows hex distance. **Line of sight** highlights the hexes the line crosses and lists terrain and elevation in order; hexes the line only touches at an edge are tinted differently so you can rule on them. The app never decides blocking. Drag either end to re-pick it. Tick **Share with everyone** to show your line to the whole table.
+- **Terrain edit** (host only) paints terrain in the live game. These edits change only this game, never a map file.
+- `Esc` clears the current tool.
+
+## Files and saves
+
+- `*.btmap.json`: terrain only; create and edit in the standalone editor (**Save map**). The editor autosaves work in progress and warns before you close with unsaved changes.
+- `*.btgame.json`: complete game state (**Save game**, host only). Treat these as private: they contain the seat tokens that let players rejoin.
+- The host's browser autosaves the game after every change. After an accidental close, reopen the game page and choose **Resume saved game**. It tries to reuse the same room code and offers a new one if the old code is still held. Clearing the browser's site data erases the autosave, so download a game save now and then.
+
+## Run it locally
+
+Serve the repository root over HTTP (ES modules do not work from `file://`):
 
 ```sh
 python3 -m http.server 8000
 ```
 
-Then open `http://localhost:8000/`.
+Then open `http://localhost:8000/`. Multiplayer still needs internet access, because PeerJS uses its public signalling server to introduce players; game data then goes directly between browsers.
 
-## Files and saves
+## Deploying
 
-- `*.btmap.json`: terrain only; create/edit in the standalone editor.
-- `*.btgame.json`: complete game state. Treat exported saves as sensitive because they contain room/session data.
-- The host browser stores an autosave in localStorage. Download game saves as a backup.
+The site is plain static files with no build step and only relative paths, so it works under `https://<user>.github.io/<repo>/`.
+
+- **GitHub Pages:** `.github/workflows/pages.yml` deploys on every push to `main`. In the repository, open **Settings → Pages** and set the source to **GitHub Actions** (or use *Deploy from a branch* with `main` / root).
+- **Container:** `.github/workflows/container.yml` also publishes a multi-architecture image to `ghcr.io/2br-2b/battletech-board` on pushes to `main`. The Kubernetes deployment is managed separately through `MyFluxCluster`.
 
 ## Development
 
-Requirements: a current Node.js runtime (built-in `node:test`), Docker only for container builds.
+Requires a current Node.js runtime (built-in `node:test`); Docker only for container builds. No runtime dependencies.
 
 ```sh
 npm test
 ```
 
-GitHub Actions deploys the static site to Pages and publishes a multi-architecture container image to `ghcr.io/2br-2b/battletech-board` on pushes to `main`. The Kubernetes deployment is managed separately through `MyFluxCluster`.
+[`DESIGN.md`](DESIGN.md) is the full product specification. `hex.js`, `mapfile.js`, `state.js` and `tools.js` are DOM-free and unit tested; `render.js`, `input.js`, `ui.js`, `toolcontroller.js`, `painttool.js` and the `main-*.js` files handle the browser; `net.js` is the PeerJS host/client protocol; `storage.js` does autosave and downloads. PeerJS is vendored in `vendor/` (MIT licence included).
 
 ## Scope and limitations
 
-No accounts, combat/rules resolution, dice, chat, fog of war, undo, or server-side persistence. The host tab is authoritative and its closure ends the live room. Network connectivity and spectator capacity depend on browsers, NAT/firewall behavior, and PeerJS signalling availability.
-
-See [`DESIGN.md`](DESIGN.md) for the detailed product specification and staged acceptance criteria.
+- No accounts, combat/rules resolution, dice, chat, fog of war, undo, custom token images, mid-game map swaps, or server-side persistence.
+- **Signalling:** the free PeerJS cloud server is shared and occasionally unreliable. Its address is in `js/config.js` (`PEER_OPTIONS`), so a self-hosted `peerjs-server` or TURN server can be swapped in. Networks that isolate devices (some guest Wi-Fi) or strict firewalls can block direct connections.
+- **Trust:** seat tokens are a convenience for rejoining, not security; the group is assumed to be friendly.
+- **Host loss:** the host tab is authoritative and its closure ends the live room until the host resumes. There is no host migration.
+- **Spectators** are not capped in code, but each connected browser adds load on the host, so large crowds are best effort.
+- **Live drag** shows the target hex to other players, not the exact pointer position.
+- The optional service worker for opening the editor with no connection is not implemented; the editor keeps working offline once it has loaded.
