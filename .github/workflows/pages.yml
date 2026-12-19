@@ -21,7 +21,7 @@ jobs:
           mkdir -p dist
           cp index.html editor.html sw.js .nojekyll dist/
           cp -R css js vendor samples dist/
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
   deploy:
