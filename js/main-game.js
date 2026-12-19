@@ -24,7 +24,7 @@ const plate = document.querySelector('#plate');
 const roomChip = document.querySelector('#room-chip');
 initThemePicker(document.querySelector('#theme-select'));
 fillClimateSelect(climateSelect);
-const autosaver = createAutosaver(GAME_STORAGE_KEY, () => serializeGame(hostNetwork.getState()), saved => {
+const autosaver = createAutosaver(GAME_STORAGE_KEY, () => serializeGame({ ...hostNetwork.getState(), hostSeat: hostNetwork.getHostSeat() }), saved => {
   autosaveFailed = !saved;
   updateBanner();
 });
@@ -40,7 +40,7 @@ const tools = createToolController({
   board,
   results: document.querySelector('#tool-results'),
   getMap: () => gameState?.map ?? board.getMap(),
-  getColor: () => (role === 'host' || role === 'seat' ? seatColor(localSeat) : NEUTRAL_TOOL_COLOR),
+  getColor: () => (localSeat !== null && (role === 'host' || role === 'seat') ? seatColor(localSeat) : NEUTRAL_TOOL_COLOR),
   onShare: overlay => (role === 'host' ? hostNetwork.setTool(overlay) : clientNetwork?.shareTool(overlay)),
   onClear: () => (role === 'host' ? hostNetwork?.clearTool() : clientNetwork?.clearTool()),
 });
@@ -72,7 +72,20 @@ function createSeatToken() {
 
 function refreshSeats() {
   renderSeats(gameState, role === 'host' ? {
-    onRelease: seat => hostNetwork.releaseSeat(seat),
+    hostSeat: localSeat,
+    onRelease: seat => {
+      hostNetwork.releaseSeat(seat);
+      localSeat = hostNetwork.getHostSeat();
+      refreshSeats();
+    },
+    onClaim: seat => {
+      try {
+        localSeat = hostNetwork.claimSeat(seat, document.querySelector('#player-name').value.trim().slice(0, 24) || 'Host');
+      } catch (error) {
+        showToast(error.message);
+      }
+      refreshSeats();
+    },
     onKick: seat => {
       hostNetwork.kick(seat);
       hostNetwork.releaseSeat(seat);
@@ -159,6 +172,10 @@ function itemAt(hex) {
 function beginPlacement(kind) {
   if (role !== 'host' && role !== 'seat') {
     showToast('Join a player seat before adding board items.');
+    return;
+  }
+  if (localSeat === null) {
+    showToast('Take a seat in the Players panel before adding board items.');
     return;
   }
   placement = null;
@@ -429,20 +446,21 @@ async function loadStartingMap(source) {
 }
 
 // Nobody is connected right after a load; players come back through their seat tokens.
-function reopenSavedGame(game, hostName) {
+function reopenSavedGame(game, hostSeatNumber, hostName) {
   const seats = game.seats.map(seat => ({ ...seat, connected: false }));
-  const hostSeat = seats.find(seat => seat.seat === 1);
-  if (!hostSeat) return addSeat({ ...game, seats }, 1, hostName, createSeatToken());
+  if (hostSeatNumber === null) return { ...game, seats };
+  const hostSeat = seats.find(seat => seat.seat === hostSeatNumber);
+  if (!hostSeat) return addSeat({ ...game, seats }, hostSeatNumber, hostName, createSeatToken());
   Object.assign(hostSeat, { playerName: hostName, connected: true, token: hostSeat.token || createSeatToken() });
   return { ...game, seats };
 }
 
-function openRoom(game) {
+function openRoom(game, hostSeat = 1) {
   gameState = game;
   role = 'host';
-  localSeat = 1;
+  localSeat = hostSeat;
   mapSignature = '';
-  hostNetwork = createHostNetwork(game, hostCallbacks());
+  hostNetwork = createHostNetwork(game, { ...hostCallbacks(), hostSeat });
   showGame();
   updateStatus('connecting', `Starting room ${game.roomCode}…`);
   updateBanner();
@@ -455,8 +473,9 @@ function offerNewRoomCode() {
     return;
   }
   const game = { ...hostNetwork.getState(), roomCode: createRoomCode() };
+  const hostSeat = hostNetwork.getHostSeat();
   hostNetwork.close();
-  openRoom(game);
+  openRoom(game, hostSeat);
   showToast(`New room code ${game.roomCode}. Tell your players.`);
 }
 
@@ -479,8 +498,9 @@ function showResumeOffer() {
   panel.hidden = false;
   document.querySelector('#resume-button').onclick = () => {
     panel.hidden = true;
-    const hostName = saved.game.seats.find(seat => seat.seat === 1)?.playerName || document.querySelector('#player-name').value.trim() || 'Host';
-    openRoom(reopenSavedGame(saved.game, hostName));
+    const hostSeat = saved.game.hostSeat === undefined ? 1 : saved.game.hostSeat;
+    const hostName = saved.game.seats.find(seat => seat.seat === hostSeat)?.playerName || document.querySelector('#player-name').value.trim() || 'Host';
+    openRoom(reopenSavedGame(saved.game, hostSeat, hostName), hostSeat);
   };
   document.querySelector('#new-game-button').onclick = () => { panel.hidden = true; };
   document.querySelector('#discard-button').onclick = () => {

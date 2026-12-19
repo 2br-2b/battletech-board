@@ -246,7 +246,7 @@ function plainMap(map) {
 
 export function serializeGame(state) {
   return JSON.stringify({
-    format: 'btgame', version: SAVE_VERSION, roomCode: state.roomCode, seq: state.seq, climate: state.climate ?? DEFAULT_CLIMATE,
+    format: 'btgame', version: SAVE_VERSION, roomCode: state.roomCode, seq: state.seq, climate: state.climate ?? DEFAULT_CLIMATE, hostSeat: state.hostSeat === undefined ? 1 : state.hostSeat,
     map: plainMap(state.map), seats: state.seats, pieces: state.pieces, markers: state.markers, counters: state.counters,
   }, null, 2);
 }
@@ -257,6 +257,7 @@ function validateGame(value) {
   if (typeof value.roomCode !== 'string' || value.roomCode.length !== 5 || [...value.roomCode].some(char => !ROOM_ALPHABET.includes(char))) errors.push('roomCode is invalid.');
   if (!Number.isInteger(value.seq) || value.seq < 0) errors.push('seq must be a non-negative integer.');
   if (value.climate !== undefined && !isClimate(value.climate)) errors.push('climate is not a known climate.');
+  if (value.hostSeat !== undefined && value.hostSeat !== null && (!Number.isInteger(value.hostSeat) || value.hostSeat < 1 || value.hostSeat > 4)) errors.push('hostSeat must be a seat number or null.');
   if (!value.map || !Number.isInteger(value.map.width) || value.map.width < 1 || value.map.width > 60 || !Number.isInteger(value.map.height) || value.map.height < 1 || value.map.height > 60 || !Array.isArray(value.map.hexes)) errors.push('map dimensions or hex list are invalid.');
   if (!Array.isArray(value.seats) || value.seats.length > 4 || !Array.isArray(value.pieces) || !Array.isArray(value.markers)) errors.push('seats, pieces, or markers are invalid.');
   if (!value.counters || !Number.isInteger(value.counters.piece) || !Number.isInteger(value.counters.marker)) errors.push('counters are invalid.');

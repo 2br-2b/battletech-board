@@ -28,8 +28,11 @@ export function renderSeats(state, hostControls = null) {
       ? `Seat ${seat} · ${entry.playerName || 'Reserved'} · ${entry.connected ? 'connected' : 'away'}`
       : `Seat ${seat} · available`;
     row.append(color, text);
-    if (hostControls && entry && seat !== 1) {
-      row.append(makeButton('Release', () => hostControls.onRelease(seat)), makeButton('Kick', () => hostControls.onKick(seat)));
+    if (hostControls && entry) {
+      row.append(makeButton('Release', () => hostControls.onRelease(seat)));
+      if (seat !== hostControls.hostSeat) row.append(makeButton('Kick', () => hostControls.onKick(seat)));
+    } else if (hostControls && hostControls.hostSeat === null) {
+      row.append(makeButton('Take seat', () => hostControls.onClaim(seat)));
     }
     container.append(row);
   }

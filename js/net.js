@@ -82,6 +82,8 @@ export function createHostNetwork(initialState, callbacks = {}) {
   let state = initialState;
   let closed = false;
   let onState = callbacks.onState;
+  // The host plays from a seat like anyone else, but may release it and keep host powers.
+  let hostSeat = callbacks.hostSeat === undefined ? 1 : callbacks.hostSeat;
 
   function publishState() {
     onState?.(state);
@@ -236,22 +238,23 @@ export function createHostNetwork(initialState, callbacks = {}) {
 
   return {
     getState: () => state,
+    getHostSeat: () => hostSeat,
     setOnState(callback) { onState = callback; },
     apply(action) {
-      state = reduceGame(state, action, { host: true, seat: 1 });
+      state = reduceGame(state, action, { host: true, seat: hostSeat });
       broadcast({ type: 'action', seq: state.seq, action, actor: { host: true } });
       publishState();
       return state;
     },
-    setTool(overlay) { broadcast({ type: 'toolShare', overlay: { ...overlay, seat: 1 } }); },
-    clearTool() { broadcast({ type: 'toolClear', seat: 1 }); },
+    setTool(overlay) { broadcast({ type: 'toolShare', overlay: { ...overlay, seat: hostSeat } }); },
+    clearTool() { broadcast({ type: 'toolClear', seat: hostSeat }); },
     sendDrag(drag) {
-      if (drag) broadcast({ type: 'drag', drag: { ...drag, seat: 1 } });
+      if (drag) broadcast({ type: 'drag', drag: { ...drag, seat: hostSeat } });
     },
     releaseSeat(seat) {
-      if (seat === 1) throw new Error('The host seat cannot be released.');
       const row = state.seats.find(item => item.seat === seat);
       if (!row) return;
+      if (seat === hostSeat) hostSeat = null;
       state = { ...state, seq: state.seq + 1, seats: state.seats.map(item => item.seat === seat ? { ...item, token: '', connected: false, playerName: '' } : item) };
       const choices = freeSeats(state);
       for (const [connection, details] of connections) {
@@ -262,6 +265,14 @@ export function createHostNetwork(initialState, callbacks = {}) {
         }
       }
       broadcastSnapshot();
+    },
+    claimSeat(seat, playerName) {
+      if (hostSeat !== null) throw new Error('Release your current seat first.');
+      if (!Number.isInteger(seat) || seat < 1 || seat > 4 || !freeSeats(state).includes(seat)) throw new Error('That seat is not available.');
+      state = setSeat(state, seat, playerName, token());
+      hostSeat = seat;
+      broadcastSnapshot();
+      return seat;
     },
     kick(seat) {
       for (const [connection, details] of connections) {
