@@ -19,8 +19,8 @@ jobs:
       - name: Stage static site
         run: |
           mkdir -p dist
-          cp index.html editor.html sw.js .nojekyll dist/
-          cp -R css js vendor samples dist/
+          cp index.html editor.html sw.js manifest.webmanifest .nojekyll dist/
+          cp -R css js icons vendor samples dist/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

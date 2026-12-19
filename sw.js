@@ -1,10 +1,12 @@
-// Bump CACHE when shipping; network-first below means a stale cache only serves when offline.
-const CACHE = 'btbrd-editor-v2';
+// Bump CACHE when the file list changes; network-first below means a stale cache only serves when offline.
+const CACHE = 'btbrd-v3';
 const FILES = [
-  './editor.html', './css/style.css', './css/themes.css',
-  './js/theme-boot.js', './js/themes.js', './js/climates.js', './js/appearance.js',
-  './js/main-editor.js', './js/config.js', './js/hex.js', './js/mapeditor.js', './js/mapfile.js',
-  './js/painttool.js', './js/render.js', './js/input.js', './js/storage.js', './js/state.js', './js/terrain.js',
+  './', './index.html', './editor.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png',
+  './css/style.css', './css/themes.css', './vendor/peerjs.min.js', './samples/sample-map.btmap.json',
+  './js/theme-boot.js', './js/themes.js', './js/climates.js', './js/appearance.js', './js/config.js', './js/hex.js',
+  './js/input.js', './js/main-editor.js', './js/main-game.js', './js/mapeditor.js', './js/mapfile.js', './js/net.js',
+  './js/painttool.js', './js/pieces.js', './js/render.js', './js/state.js', './js/storage.js', './js/terrain.js',
+  './js/toolcontroller.js', './js/tools.js', './js/ui.js',
 ];
 
 self.addEventListener('install', event => {
@@ -26,5 +28,5 @@ self.addEventListener('fetch', event => {
       caches.open(CACHE).then(cache => cache.put(event.request, copy));
     }
     return response;
-  }).catch(() => caches.match(event.request)));
+  }).catch(() => caches.match(event.request, { ignoreSearch: true })));
 });
