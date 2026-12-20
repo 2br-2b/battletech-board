@@ -8,7 +8,7 @@ import { climateInfo } from './climates.js';
 import { initializeBoard } from './render.js';
 import { contrastColor, facingVector, movementSquare, rotateFacing, seatColor } from './pieces.js';
 import { closePopup, openItemPopup, renderSeatPicker, renderSeats, showToast } from './ui.js';
-import { GAME_STORAGE_KEY, clearGameAutosave, createAutosaver, downloadText, readGameAutosave } from './storage.js';
+import { GAME_STORAGE_KEY, clearGameAutosave, createAutosaver, downloadText, hasWritePermission, pickAutosaveFile, readGameAutosave, readStoredAutosaveHandle, supportsFileAutosave, writeFileAutosave } from './storage.js';
 import { NEUTRAL_TOOL_COLOR, createToolController } from './toolcontroller.js';
 import { createPaintTool, getBrushControls } from './painttool.js';
 import { createClientNetwork, createHostNetwork, createRoomCode } from './net.js';
@@ -25,7 +25,7 @@ const plate = document.querySelector('#plate');
 const roomChip = document.querySelector('#room-chip');
 initThemePicker(document.querySelector('#theme-select'));
 fillClimateSelect(climateSelect);
-const autosaver = createAutosaver(GAME_STORAGE_KEY, () => serializeGame({ ...hostNetwork.getState(), hostSeat: hostNetwork.getHostSeat() }), saved => {
+const autosaver = createAutosaver(GAME_STORAGE_KEY, () => currentGameText(), saved => {
   autosaveFailed = !saved;
   updateBanner();
 });
@@ -488,6 +488,7 @@ function openRoom(game, hostSeat = 1) {
   mapSignature = '';
   hostNetwork = createHostNetwork(game, { ...hostCallbacks(), hostSeat });
   showGame();
+  setUpFileAutosave();
   updateStatus('connecting', `Starting room ${game.roomCode}…`);
   updateBanner();
   autosaver.schedule();
@@ -573,9 +574,40 @@ function startClient(asSpectator = false) {
   clientNetwork = createClientNetwork(roomCode, name, clientCallbacks(asSpectator));
 }
 
+function currentGameText() {
+  return serializeGame({ ...hostNetwork.getState(), hostSeat: hostNetwork.getHostSeat() });
+}
+
+async function attachAutosaveFile(handle) {
+  autosaver.setMirror(text => writeFileAutosave(handle, text));
+  const button = document.querySelector('#file-autosave');
+  button.textContent = `Autosaving to ${handle.name}`;
+  button.dataset.attached = 'true';
+  autosaver.schedule();
+}
+
+async function setUpFileAutosave() {
+  const button = document.querySelector('#file-autosave');
+  button.hidden = !supportsFileAutosave() || role !== 'host';
+  if (button.hidden) return;
+  const stored = await readStoredAutosaveHandle();
+  if (stored && await hasWritePermission(stored).catch(() => false)) await attachAutosaveFile(stored);
+  else if (stored) button.textContent = `Reconnect autosave file (${stored.name})`;
+  button.onclick = async () => {
+    try {
+      const reuse = stored && button.dataset.attached !== 'true' && await hasWritePermission(stored, true).catch(() => false);
+      const handle = reuse ? stored : await pickAutosaveFile(`${gameState.map.name.trim().replace(/[^a-z0-9_-]+/gi, '-') || 'battletech-game'}.btgame.json`);
+      await attachAutosaveFile(handle);
+      showToast(`Autosaving to ${handle.name}.`);
+    } catch (error) {
+      if (error.name !== 'AbortError') showToast(`Could not use that file: ${error.message}`);
+    }
+  };
+}
+
 function saveGame() {
   if (role !== 'host' || !gameState) return;
-  const text = serializeGame(hostNetwork?.getState() ?? gameState);
+  const text = currentGameText();
   const filename = `${gameState.map.name.trim().replace(/[^a-z0-9_-]+/gi, '-') || 'battletech-game'}.btgame.json`;
   downloadText(filename, text);
   showToast('Game save downloaded.');
@@ -584,6 +616,9 @@ function saveGame() {
 function leaveGame() {
   tools.clearAll();
   autosaver.flush();
+  autosaver.setMirror(null);
+  document.querySelector('#file-autosave').hidden = true;
+  delete document.querySelector('#file-autosave').dataset.attached;
   hostNetwork?.close();
   clientNetwork?.close();
   hostNetwork = null;

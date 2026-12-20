@@ -1,5 +1,5 @@
 // Bump CACHE when the file list changes; network-first below means a stale cache only serves when offline.
-const CACHE = 'btbrd-v4';
+const CACHE = 'btbrd-v5';
 const FILES = [
   './', './index.html', './editor.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png',
   './css/style.css', './css/themes.css', './vendor/peerjs.min.js', './samples/sample-map.btmap.json',

@@ -11,6 +11,8 @@ Dates are 2026. Newest first.
 - Added: other players' drag ghosts follow the pointer; `DESIGN.md` now says messages use `type` (#12, #14).
 - Added: keyboard route on the board (arrow keys move a cursor, Enter selects or places, M moves the selected item), cursor read-out and seat list announced to screen readers, popup focus moves in and returns to the board (#17).
 - Changed: on windows 1500px and wider the page cap rises to 2200px and the side panels widen, so a tall board no longer sits in empty bands (#29).
+- Added: optional autosave to a file you pick (Chromium browsers; File System Access API), alongside the existing localStorage autosave (#25).
+- Fixed: downloaded game saves now record the host's seat, like autosaves.
 - Fixed: corkboard theme text contrast.
 - Changed: GitHub Actions bumped to current major versions (#20).
 
