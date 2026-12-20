@@ -47,19 +47,19 @@ test('LOS down a column crosses only hex centres, with no ambiguity', () => {
   assert.deepEqual(result.ambiguous, []);
 });
 
-test('LOS along a row runs on hex sides: each step leaves a pair of defender's-choice hexes', () => {
+test('LOS along a row runs on hex sides: each step leaves a pair of defender-choice hexes', () => {
   const result = traceLineOfSight({ col: 2, row: 5 }, { col: 8, row: 5 });
   assert.deepEqual(keys(result.crossed), ['2,5', '4,5', '6,5', '8,5']);
   assert.deepEqual(keys(result.ambiguous), ['3,6', '3,5', '5,6', '5,5', '7,6', '7,5']);
 });
 
-test('LOS on a centre-to-centre diagonal has no defender's-choice hexes', () => {
+test('LOS on a centre-to-centre diagonal has no defender-choice hexes', () => {
   const result = traceLineOfSight({ col: 2, row: 5 }, { col: 6, row: 7 });
   assert.deepEqual(keys(result.crossed), ['2,5', '3,6', '4,6', '5,7', '6,7']);
   assert.deepEqual(result.ambiguous, []);
 });
 
-test('LOS never lists a hex as both crossed and defender's choice', () => {
+test('LOS never lists a hex as both crossed and defender choice', () => {
   for (const [a, b] of [[{ col: 0, row: 0 }, { col: 9, row: 3 }], [{ col: 5, row: 8 }, { col: 1, row: 2 }], [{ col: 2, row: 5 }, { col: 8, row: 5 }]]) {
     const result = traceLineOfSight(a, b);
     const crossed = new Set(keys(result.crossed));
