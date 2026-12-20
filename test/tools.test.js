@@ -37,6 +37,8 @@ test('LOS returns terrain and elevation details in path order', () => {
 // Board hexes are flat-topped, so a column is a screen-vertical line through hex centres, and a screen-horizontal
 // line between two same-row hexes runs along hex sides. A 60° line along sides cannot join two hex centres,
 // so the diagonal case pins the nearest centre-to-centre diagonal instead (30° from horizontal).
+// Official rule (Total Warfare, "LOS Exactly Between Two Hexes"): when the line passes exactly between two hexes, the player controlling the target decides which of the two lies along the LOS.
+// The result's `ambiguous` list holds those hexes, two per edge step.
 const keys = hexes => hexes.map(hex => `${hex.col},${hex.row}`);
 
 test('LOS down a column crosses only hex centres, with no ambiguity', () => {
@@ -45,19 +47,19 @@ test('LOS down a column crosses only hex centres, with no ambiguity', () => {
   assert.deepEqual(result.ambiguous, []);
 });
 
-test('LOS along a row runs on hex sides: three hexes per step are ambiguous', () => {
+test('LOS along a row runs on hex sides: each step leaves a pair of defender's-choice hexes', () => {
   const result = traceLineOfSight({ col: 2, row: 5 }, { col: 8, row: 5 });
   assert.deepEqual(keys(result.crossed), ['2,5', '4,5', '6,5', '8,5']);
   assert.deepEqual(keys(result.ambiguous), ['3,6', '3,5', '5,6', '5,5', '7,6', '7,5']);
 });
 
-test('LOS on a centre-to-centre diagonal is unambiguous', () => {
+test('LOS on a centre-to-centre diagonal has no defender's-choice hexes', () => {
   const result = traceLineOfSight({ col: 2, row: 5 }, { col: 6, row: 7 });
   assert.deepEqual(keys(result.crossed), ['2,5', '3,6', '4,6', '5,7', '6,7']);
   assert.deepEqual(result.ambiguous, []);
 });
 
-test('LOS never lists a hex as both crossed and ambiguous', () => {
+test('LOS never lists a hex as both crossed and defender's choice', () => {
   for (const [a, b] of [[{ col: 0, row: 0 }, { col: 9, row: 3 }], [{ col: 5, row: 8 }, { col: 1, row: 2 }], [{ col: 2, row: 5 }, { col: 8, row: 5 }]]) {
     const result = traceLineOfSight(a, b);
     const crossed = new Set(keys(result.crossed));

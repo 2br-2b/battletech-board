@@ -24,7 +24,7 @@ function addLine(parent, tag, text) {
 
 function describeHex(entry, ambiguous) {
   const terrain = `${terrainInfo(entry.t).label}, elevation ${entry.e}${entry.bh ? `, height ${entry.bh}` : ''}`;
-  return `${label(entry)} · ${terrain}${ambiguous ? ' (edge - players decide)' : ''}`;
+  return `${label(entry)} · ${terrain}${ambiguous ? ' (on the edge - the defender picks one hex of each pair)' : ''}`;
 }
 
 export function createToolController({ board, results, getMap, getColor, onShare, onClear }) {

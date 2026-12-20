@@ -264,7 +264,7 @@ Both tools are available to **everyone including spectators**. Results are **pri
 - **Pick points:** tap/click hex A, then hex B (tapping a piece/marker uses its hex). Either end can be re-picked by dragging its handle.
 - **Measure:** draws a line between hex centres and displays the **hex distance** (integer, via cube coordinates).
 - **Line of sight:** draws the **straight line from the centre of A to the centre of B** and highlights every hex the line crosses.
-  - Compute the crossed set twice, nudging the line by a tiny epsilon to each side. Hexes in both sets = **crossed** (solid highlight). Hexes in only one set = **edge/vertex ambiguous** (different tint) so players can rule on it.
+  - Compute the crossed set twice, nudging the line by a tiny epsilon to each side. Hexes in both sets = **crossed** (solid highlight). Hexes in only one set = **edge/vertex ambiguous** (different tint). Official rule (Total Warfare, "LOS Exactly Between Two Hexes"): the player controlling the target decides which of the two hexes lies along the LOS, and that choice holds for all attacks between the two units that turn. The app shows both and leaves the choice to the players.
   - Side panel lists the hexes in order from A to B with: label, terrain, elevation, building height; plus A and B's elevations. **The app does not decide blocking or modifiers**, it only lists.
 - `lineHexes` and the crossed/ambiguous logic must be unit tested (horizontal, vertical, 60-degree diagonal that runs exactly along edges, A = B, adjacent hexes).
 
