@@ -244,10 +244,12 @@ function plainMap(map) {
   return { format: 'btmap', version: 1, name: map.name, width: map.width, height: map.height, sheet: { cols: 15, rows: 17 }, hexes };
 }
 
-export function serializeGame(state) {
+// Exported files are shared, so by default they carry no reconnect tokens or names: seats come back free and players reclaim them.
+export function serializeGame(state, { keepTokens = false } = {}) {
+  const seats = keepTokens ? state.seats : state.seats.map(seat => ({ ...seat, token: '', playerName: '', connected: false }));
   return JSON.stringify({
     format: 'btgame', version: SAVE_VERSION, roomCode: state.roomCode, seq: state.seq, climate: state.climate ?? DEFAULT_CLIMATE, hostSeat: state.hostSeat === undefined ? 1 : state.hostSeat,
-    map: plainMap(state.map), seats: state.seats, pieces: state.pieces, markers: state.markers, counters: state.counters,
+    map: plainMap(state.map), seats, pieces: state.pieces, markers: state.markers, counters: state.counters,
   }, null, 2);
 }
 

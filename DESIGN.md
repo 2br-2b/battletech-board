@@ -325,7 +325,7 @@ Message types (all JSON, each with a `type` field; the first build used `t` but 
 ### 10.2 Files
 
 - **Map file** `*.btmap.json` (editor "Save map"; host loads one when starting a new game).
-- **Game save** `*.btgame.json` (host "Save game"; host can load one when starting a room). Contains the entire state of 5.3 including the map and seat tokens.
+- **Game save** `*.btgame.json` (host "Save game"; host can load one when starting a room). Contains the entire state of 5.3 including the map, but **no seat tokens, player names or connection flags**: seats load free and players reclaim them (decision, issue 18). Only the host browser's own autosave (`localStorage`) keeps tokens, so a resumed room reconnects players automatically.
 - Download via `Blob` + temporary `<a download>`. Load via `<input type="file">` plus drag-and-drop on the lobby/editor page. Always run `validate()` and show errors; never trust file contents.
 - Starting a new room offers: **Blank 30x34 map**, **Load map file**, **Bundled sample map**, **Load game save**. After the room starts, the map cannot be swapped.
 

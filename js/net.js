@@ -39,7 +39,7 @@ function bytesOf(value) {
 }
 
 function publicState(state) {
-  const value = JSON.parse(serializeGame(state));
+  const value = JSON.parse(serializeGame(state, { keepTokens: true }));
   for (const seat of value.seats) seat.token = '';
   return value;
 }

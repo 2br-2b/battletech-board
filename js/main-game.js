@@ -26,7 +26,7 @@ const plate = document.querySelector('#plate');
 const roomChip = document.querySelector('#room-chip');
 initThemePicker(document.querySelector('#theme-select'));
 fillClimateSelect(climateSelect);
-const autosaver = createAutosaver(GAME_STORAGE_KEY, () => currentGameText(), saved => {
+const autosaver = createAutosaver(GAME_STORAGE_KEY, () => currentGameText({ keepTokens: true }), saved => {
   autosaveFailed = !saved;
   updateBanner();
 });
@@ -593,12 +593,13 @@ function startClient(asSpectator = false) {
   clientNetwork = createClientNetwork(roomCode, name, clientCallbacks(asSpectator));
 }
 
-function currentGameText() {
-  return serializeGame({ ...hostNetwork.getState(), hostSeat: hostNetwork.getHostSeat() });
+// Only the browser's own autosave keeps tokens (it is how a host resumes with players reconnecting); files leave without them.
+function currentGameText({ keepTokens = false } = {}) {
+  return serializeGame({ ...hostNetwork.getState(), hostSeat: hostNetwork.getHostSeat() }, { keepTokens });
 }
 
 async function attachAutosaveFile(handle) {
-  autosaver.setMirror(text => writeFileAutosave(handle, text));
+  autosaver.setMirror(() => writeFileAutosave(handle, currentGameText()));
   const button = document.querySelector('#file-autosave');
   button.textContent = `Autosaving to ${handle.name}`;
   button.dataset.attached = 'true';
