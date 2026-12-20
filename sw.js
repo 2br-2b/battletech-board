@@ -1,12 +1,12 @@
 // Bump CACHE when the file list changes; network-first below means a stale cache only serves when offline.
-const CACHE = 'btbrd-v6';
+const CACHE = 'btbrd-v7';
 const FILES = [
   './', './index.html', './editor.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png',
   './css/style.css', './css/themes.css', './vendor/peerjs.min.js', './samples/sample-map.btmap.json',
   './js/theme-boot.js', './js/themes.js', './js/climates.js', './js/appearance.js', './js/config.js', './js/hex.js',
-  './js/dice.js', './js/input.js', './js/lobby.js', './js/main-editor.js', './js/main-game.js', './js/mapeditor.js', './js/mapfile.js', './js/net.js',
-  './js/painttool.js', './js/pieces.js', './js/render.js', './js/state.js', './js/storage.js', './js/terrain.js',
-  './js/toolcontroller.js', './js/tools.js', './js/ui.js',
+  './js/boardkeys.js', './js/dice.js', './js/dragghost.js', './js/fileautosave.js', './js/input.js', './js/lobby.js', './js/main-editor.js', './js/main-game.js', './js/mapeditor.js', './js/mapfile.js', './js/net.js',
+  './js/painttool.js', './js/pieces.js', './js/render.js', './js/state.js', './js/shellcontrols.js', './js/storage.js', './js/terrain.js',
+  './js/toolbar.js', './js/toolcontroller.js', './js/tools.js', './js/ui.js',
 ];
 
 self.addEventListener('install', event => {

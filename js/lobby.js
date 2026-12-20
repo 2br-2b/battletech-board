@@ -1,4 +1,6 @@
-import { addSeat, parseGameText } from './state.js';
+import { addSeat, createGame, parseGameText } from './state.js';
+import { clearGameAutosave, readGameAutosave } from './storage.js';
+import { createRoomCode } from './net.js';
 import { createMap } from './mapeditor.js';
 import { parseMapText } from './mapfile.js';
 
@@ -42,4 +44,51 @@ export function reopenSavedGame(game, hostSeatNumber, hostName) {
   if (!hostSeat) return addSeat({ ...game, seats }, hostSeatNumber, hostName, createSeatToken());
   Object.assign(hostSeat, { playerName: hostName, connected: true, token: hostSeat.token || createSeatToken() });
   return { ...game, seats };
+}
+
+export function gameFileName(state) {
+  return `${state.map.name.trim().replace(/[^a-z0-9_-]+/gi, '-') || 'battletech-game'}.btgame.json`;
+}
+
+const hostSeatOf = game => (game.hostSeat === undefined ? 1 : game.hostSeat);
+const typedName = () => document.querySelector('#player-name').value.trim().slice(0, 24);
+
+export function showResumeOffer({ openRoom, toast }) {
+  const saved = readGameAutosave();
+  if (!saved) return;
+  const panel = document.querySelector('#resume-panel');
+  if (!saved.game) {
+    toast(`Saved game could not be restored: ${saved.errors.join(' ')}`);
+    return;
+  }
+  document.querySelector('#resume-summary').textContent = `Saved game: ${saved.game.map.name || 'Untitled map'}, ${saved.game.pieces.length} pieces, room ${saved.game.roomCode}.`;
+  panel.hidden = false;
+  document.querySelector('#resume-button').onclick = () => {
+    panel.hidden = true;
+    const hostSeat = hostSeatOf(saved.game);
+    const hostName = saved.game.seats.find(seat => seat.seat === hostSeat)?.playerName || typedName() || 'Host';
+    openRoom(reopenSavedGame(saved.game, hostSeat, hostName), hostSeat);
+  };
+  document.querySelector('#new-game-button').onclick = () => { panel.hidden = true; };
+  document.querySelector('#discard-button').onclick = () => {
+    clearGameAutosave();
+    panel.hidden = true;
+  };
+}
+
+export async function startHostedGame({ openRoom, onError }) {
+  const button = document.querySelector('#host-button');
+  button.disabled = true;
+  try {
+    if (typeof window.Peer !== 'function') throw new Error('PeerJS did not load. Reload the page and try again.');
+    const source = document.querySelector('#start-source').value;
+    const hostName = typedName() || 'Host';
+    const loaded = await loadStartingMap(source);
+    if (source === 'game-file') openRoom(reopenSavedGame(loaded, hostSeatOf(loaded), hostName), hostSeatOf(loaded));
+    else openRoom(addSeat(createGame(loaded, createRoomCode()), 1, hostName, createSeatToken()));
+  } catch (error) {
+    onError(error);
+  } finally {
+    button.disabled = false;
+  }
 }

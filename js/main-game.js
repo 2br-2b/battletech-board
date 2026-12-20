@@ -1,21 +1,23 @@
-import { canChange, createGame, getTerrain, addSeat, serializeGame } from './state.js';
+import { canChange, serializeGame } from './state.js';
 import { createMap } from './mapeditor.js';
-import { createSeatToken, loadStartingMap, reopenSavedGame } from './lobby.js';
-import { isInsideMap, label } from './hex.js';
-import { terrainInfo } from './terrain.js';
+import { gameFileName, showResumeOffer, startHostedGame } from './lobby.js';
+import { isInsideMap } from './hex.js';
+import { createBoardKeyboard } from './boardkeys.js';
+import { createDragGhosts } from './dragghost.js';
+import { resetFileAutosave, setUpFileAutosave } from './fileautosave.js';
+import { wireShellControls } from './shellcontrols.js';
 import { applyClimateStyles, fillClimateSelect, initThemePicker } from './appearance.js';
 import { climateInfo } from './climates.js';
 import { initializeBoard } from './render.js';
-import { contrastColor, facingVector, movementSquare, rotateFacing, seatColor } from './pieces.js';
+import { drawablePiece, rotateFacing, seatColor } from './pieces.js';
 import { closePopup, openItemPopup, renderSeatPicker, renderSeats, showToast } from './ui.js';
-import { GAME_STORAGE_KEY, clearGameAutosave, createAutosaver, downloadText, hasWritePermission, pickAutosaveFile, readGameAutosave, readStoredAutosaveHandle, supportsFileAutosave, writeFileAutosave } from './storage.js';
+import { GAME_STORAGE_KEY, createAutosaver, downloadText } from './storage.js';
 import { NEUTRAL_TOOL_COLOR, createToolController } from './toolcontroller.js';
-import { createPaintTool, getBrushControls } from './painttool.js';
+import { cloneMap, createPaintTool, getBrushControls, terrainChanges } from './painttool.js';
+import { createToolbar } from './toolbar.js';
 import { createDiceRoller } from './dice.js';
-import { createClientNetwork, createHostNetwork, createRoomCode } from './net.js';
+import { createClientNetwork, createHostNetwork } from './net.js';
 
-const DRAG_SEND_INTERVAL_MS = 50;
-const REMOTE_DRAG_EXPIRY_MS = 600;
 const canvas = document.querySelector('#board');
 const lobby = document.querySelector('#lobby');
 const gameShell = document.querySelector('#game-shell');
@@ -46,6 +48,19 @@ const tools = createToolController({
   onShare: overlay => (role === 'host' ? hostNetwork.setTool(overlay) : clientNetwork?.shareTool(overlay)),
   onClear: () => (role === 'host' ? hostNetwork?.clearTool() : clientNetwork?.clearTool()),
 });
+const ghosts = createDragGhosts({
+  board,
+  send: preview => (role === 'host' ? hostNetwork.sendDrag(preview) : clientNetwork?.sendDrag(preview)),
+});
+const toolbar = createToolbar({
+  tools,
+  isHost: () => role === 'host',
+  getPlaceBlocker: () => {
+    if (role !== 'host' && role !== 'seat') return 'Join a player seat before adding board items.';
+    return localSeat === null ? 'Take a seat in the Players panel before adding board items.' : null;
+  },
+  toast: showToast,
+});
 const dice = createDiceRoller({
   stage: document.querySelector('#dice-stage'),
   log: document.querySelector('#dice-log'),
@@ -63,20 +78,11 @@ let localSeat = null;
 let seatChoices = [];
 let mapSignature = '';
 let selectedId = null;
-let placement = null;
-let pendingKind = null;
-const placeForm = document.querySelector('#place-panel');
-const placeName = document.querySelector('#place-name');
-const placeDescription = document.querySelector('#place-desc');
-let boardTool = 'select';
 let drag = null;
-let cursor = null;
 let lockedDragStart = null;
 let connectionStale = false;
 let toolEnd = null;
 let scratchMap = null;
-const remoteDrags = new Map();
-let lastDragSentAt = 0;
 
 function refreshSeats() {
   renderSeats(gameState, connectionStale, role === 'host' ? {
@@ -148,15 +154,9 @@ function renderState() {
   climateSelect.value = climate;
   roomChip.textContent = gameState.roomCode;
   plate.textContent = `${gameState.map.name} · ${gameState.map.width} × ${gameState.map.height} · ${climateInfo(climate).label}`;
-  const pieces = gameState.pieces.map(piece => ({
-    ...piece,
-    color: seatColor(piece.seat),
-    vector: facingVector(piece.facing),
-    square: movementSquare(piece.mode, piece.tmm),
-    textColor: contrastColor(seatColor(piece.seat)),
-  }));
+  const pieces = gameState.pieces.map(drawablePiece);
   const markers = gameState.markers.map(marker => ({ ...marker, color: seatColor(marker.seat) }));
-  board.setEntities({ pieces, markers, previews: allPreviews(), selectedId });
+  board.setEntities({ pieces, markers, previews: ghosts.list(), selectedId });
   refreshSeats();
 }
 
@@ -193,166 +193,24 @@ function selectItemAt(hex, focus = false) {
   return found;
 }
 
-// Keyboard route: the cursor walks the hexes, Enter does what a tap does, M moves the selected item.
-function describeCursor() {
-  const { col, row } = cursor;
-  const terrain = getTerrain(gameState.map, col, row);
-  const found = itemAt(cursor);
-  const occupant = found ? `, ${found.item.name}, seat ${found.item.seat}` : '';
-  document.querySelector('#cursor-readout').textContent = `Hex ${label(cursor)}, ${terrainInfo(terrain.t).label}, elevation ${terrain.e}${occupant}`;
-}
-
-function moveCursor(dCol, dRow) {
-  const { width, height } = gameState.map;
-  cursor = {
-    col: Math.max(0, Math.min(width - 1, (cursor?.col ?? Math.floor(width / 2)) + dCol)),
-    row: Math.max(0, Math.min(height - 1, (cursor?.row ?? Math.floor(height / 2)) + dRow)),
-  };
-  board.setEntities({ cursor });
-  describeCursor();
-}
-
-function activateCursor() {
-  if (placement || isMeasuringTool()) {
-    tapHex(cursor);
-    return;
-  }
-  if (!selectItemAt(cursor, true)) showToast('Nothing on this hex.');
-}
-
-function moveSelectedToCursor() {
-  const found = [...gameState.pieces, ...gameState.markers].find(item => item.id === selectedId);
-  if (!found) {
-    showToast('Select a piece or marker first (Enter on its hex).');
-    return;
-  }
-  const isPiece = gameState.pieces.includes(found);
-  applyAction({ type: isPiece ? 'pieceMove' : 'markerMove', id: found.id, c: cursor.col, r: cursor.row });
-}
-
-function handleBoardKey(event) {
-  if (!gameState || event.ctrlKey || event.metaKey || event.altKey) return;
-  const steps = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-  const key = event.key;
-  if (steps[key]) moveCursor(...steps[key]);
-  else if (key === 'Enter' || key === ' ') { if (!cursor) moveCursor(0, 0); activateCursor(); }
-  else if (key.toLowerCase() === 'm' && cursor) moveSelectedToCursor();
-  else return;
-  event.preventDefault();
-}
-
-function beginPlacement(kind) {
-  if (role !== 'host' && role !== 'seat') {
-    showToast('Join a player seat before adding board items.');
-    return;
-  }
-  if (localSeat === null) {
-    showToast('Take a seat in the Players panel before adding board items.');
-    return;
-  }
-  placement = null;
-  pendingKind = kind;
-  boardTool = kind === 'piece' ? 'add-piece' : 'add-marker';
-  tools.stop();
-  placeForm.reset();
-  document.querySelector('#place-title').textContent = kind === 'piece' ? 'New piece' : 'New marker';
-  document.querySelector('#place-desc-row').hidden = kind !== 'marker';
-  updateToolButtons();
-  placeName.focus();
-}
-
-placeForm.addEventListener('submit', event => {
-  event.preventDefault();
-  const name = placeName.value.trim().slice(0, 24);
-  if (!name) return;
-  placement = { kind: pendingKind, name, description: pendingKind === 'marker' ? placeDescription.value.slice(0, 500) : '' };
-  pendingKind = null;
-  updateToolButtons();
-  showToast(`Tap a hex to place ${placement.kind === 'piece' ? 'the piece' : 'the marker'}.`);
-});
-document.querySelector('#place-cancel').addEventListener('click', () => document.querySelector('#clear-tool').click());
-
-function updateToolButtons() {
-  for (const button of document.querySelectorAll('.toolbar [data-tool]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.tool === boardTool));
-  }
-  document.querySelector('#terrain-panel').hidden = !isTerrainTool();
-  placeForm.hidden = !pendingKind;
-}
-
-function allPreviews() {
-  return [...(drag?.preview ? [drag.preview] : []), ...[...remoteDrags.values()].map(entry => entry.preview)];
-}
-
-function showPreviews() {
-  board.setEntities({ previews: allPreviews() });
-}
-
-// Others' ghosts expire on their own, so a cancelled or finished drag never leaves one behind.
-function showRemoteDrag(preview) {
-  clearTimeout(remoteDrags.get(preview.id)?.timer);
-  const timer = setTimeout(() => {
-    remoteDrags.delete(preview.id);
-    showPreviews();
-  }, REMOTE_DRAG_EXPIRY_MS);
-  remoteDrags.set(preview.id, { preview, timer });
-  showPreviews();
-}
-
-function sendLiveDrag(preview) {
-  const now = Date.now();
-  if (now - lastDragSentAt < DRAG_SEND_INTERVAL_MS) return;
-  lastDragSentAt = now;
-  if (role === 'host') hostNetwork.sendDrag(preview);
-  else if (role === 'seat') clientNetwork?.sendDrag(preview);
-}
-
-function isTerrainTool() {
-  return boardTool === 'terrain' && role === 'host';
-}
-
-function cloneMap(map) {
-  return { ...map, hexes: new Map([...map.hexes].map(([key, value]) => [key, { ...value }])) };
-}
-
-function terrainValue(hex) {
-  return hex ? { t: hex.t, e: hex.e, bh: hex.bh, cf: hex.cf } : { t: 'clear', e: 0 };
-}
-
-// One batch per stroke: compare the scratch map with the live one and send only the hexes that differ.
 function commitTerrainStroke() {
-  const live = gameState.map;
-  const changes = [];
-  for (const key of new Set([...live.hexes.keys(), ...scratchMap.hexes.keys()])) {
-    const before = terrainValue(live.hexes.get(key));
-    const after = terrainValue(scratchMap.hexes.get(key));
-    if (JSON.stringify(before) === JSON.stringify(after)) continue;
-    const [c, r] = key.split(',').map(Number);
-    changes.push({ c, r, ...after });
-  }
+  const changes = terrainChanges(gameState.map, scratchMap);
   scratchMap = null;
   if (changes.length) applyAction({ type: 'terrainSet', hexes: changes });
   board.updateTerrain(gameState.map.hexes);
 }
 
-function isMeasuringTool() {
-  return boardTool === 'measure' || boardTool === 'los';
-}
-
 function tapHex(hex) {
   if (!gameState || !isInsideMap(hex, gameState.map.width, gameState.map.height)) return;
-  if (isMeasuringTool()) {
+  if (toolbar.isMeasuring()) {
     tools.pick(hex);
     return;
   }
-  if (placement) {
-    const action = placement.kind === 'piece'
+  if (toolbar.hasPlacement()) {
+    const placement = toolbar.takePlacement();
+    applyAction(placement.kind === 'piece'
       ? { type: 'pieceAdd', name: placement.name, c: hex.col, r: hex.row }
-      : { type: 'markerAdd', name: placement.name, description: placement.description, c: hex.col, r: hex.row };
-    placement = null;
-    boardTool = 'select';
-    updateToolButtons();
-    applyAction(action);
+      : { type: 'markerAdd', name: placement.name, description: placement.description, c: hex.col, r: hex.row });
     return;
   }
   selectedId = null;
@@ -361,22 +219,19 @@ function tapHex(hex) {
 }
 
 function attachGameInput() {
-  canvas.addEventListener('keydown', handleBoardKey);
-  canvas.addEventListener('focus', () => { if (gameState) moveCursor(0, 0); });
-  canvas.addEventListener('blur', () => board.setEntities({ cursor: null }));
   board.setInputHandlers({
     shouldEdit(_event, hex) {
-      if (isTerrainTool()) return !paintTool.isPanning();
-      if (isMeasuringTool()) return Boolean(tools.grabbedEnd(hex));
-      return Boolean(gameState && boardTool === 'select' && !placement && itemAt(hex));
+      if (toolbar.isTerrain()) return !paintTool.isPanning();
+      if (toolbar.isMeasuring()) return Boolean(tools.grabbedEnd(hex));
+      return Boolean(gameState && toolbar.isSelecting() && itemAt(hex));
     },
     onStart(hex) {
-      if (isTerrainTool()) {
+      if (toolbar.isTerrain()) {
         scratchMap = cloneMap(gameState.map);
         paintTool.start(hex);
         return;
       }
-      if (isMeasuringTool()) {
+      if (toolbar.isMeasuring()) {
         toolEnd = tools.grabbedEnd(hex);
         return;
       }
@@ -384,7 +239,7 @@ function attachGameInput() {
       if (!found) return;
       drag = canChange(currentActor(), found.item) ? { kind: found.kind, id: found.item.id, c: found.item.c, r: found.item.r } : null;
       lockedDragStart = drag ? null : { c: found.item.c, r: found.item.r };
-      showPreviews();
+      ghosts.refresh();
     },
     onMove(hex, world) {
       if (scratchMap) {
@@ -397,8 +252,8 @@ function attachGameInput() {
       }
       if (!drag || !isInsideMap(hex, gameState.map.width, gameState.map.height)) return;
       drag.preview = { id: drag.id, c: hex.col, r: hex.row };
-      showPreviews();
-      sendLiveDrag({ ...drag.preview, x: Math.round(world.x), y: Math.round(world.y) });
+      ghosts.setLocal(drag.preview);
+      ghosts.sendLive({ ...drag.preview, x: Math.round(world.x), y: Math.round(world.y) });
     },
     onEnd(hex) {
       if (scratchMap) {
@@ -414,7 +269,7 @@ function attachGameInput() {
       lockedDragStart = null;
       const moving = drag;
       drag = null;
-      showPreviews();
+      ghosts.setLocal(null);
       if (!moving || !isInsideMap(hex, gameState.map.width, gameState.map.height)
           || (hex.col === moving.c && hex.row === moving.r)) return;
       applyAction({ type: moving.kind === 'piece' ? 'pieceMove' : 'markerMove', id: moving.id, c: hex.col, r: hex.row });
@@ -439,7 +294,7 @@ function showRoll(roll) {
 
 function liveCallbacks() {
   return {
-    onDrag: drag => showRemoteDrag({ id: drag.id, c: drag.c, r: drag.r, x: drag.x, y: drag.y }),
+    onDrag: drag => ghosts.showRemote({ id: drag.id, c: drag.c, r: drag.r, x: drag.x, y: drag.y }),
     onRoll: showRoll,
     onToolShare: overlay => tools.setRemote(overlay, overlay.seat ? seatColor(overlay.seat) : NEUTRAL_TOOL_COLOR),
     onToolClear: seat => tools.clearRemote(seat),
@@ -507,7 +362,7 @@ function openRoom(game, hostSeat = 1) {
   mapSignature = '';
   hostNetwork = createHostNetwork(game, { ...hostCallbacks(), hostSeat });
   showGame();
-  setUpFileAutosave();
+  setUpFileAutosave({ autosaver, button: document.querySelector('#file-autosave'), getText: currentGameText, getFileName: () => gameFileName(gameState), toast: showToast });
   updateStatus('connecting', `Starting room ${game.roomCode}…`);
   updateBanner();
   autosaver.schedule();
@@ -525,56 +380,13 @@ function offerNewRoomCode() {
   showToast(`New room code ${game.roomCode}. Tell your players.`);
 }
 
+const offerResume = () => showResumeOffer({ openRoom, toast: showToast });
+
 function updateBanner() {
   const banner = document.querySelector('#game-banner');
   if (role !== 'host') { banner.textContent = ''; return; }
   const hint = 'Keep this tab open and visible. Don\'t minimise it or switch to another app.';
   banner.textContent = autosaveFailed ? `${hint} Autosave failed - please download a game save.` : hint;
-}
-
-function showResumeOffer() {
-  const saved = readGameAutosave();
-  if (!saved) return;
-  const panel = document.querySelector('#resume-panel');
-  if (!saved.game) {
-    showToast(`Saved game could not be restored: ${saved.errors.join(' ')}`);
-    return;
-  }
-  document.querySelector('#resume-summary').textContent = `Saved game: ${saved.game.map.name || 'Untitled map'}, ${saved.game.pieces.length} pieces, room ${saved.game.roomCode}.`;
-  panel.hidden = false;
-  document.querySelector('#resume-button').onclick = () => {
-    panel.hidden = true;
-    const hostSeat = saved.game.hostSeat === undefined ? 1 : saved.game.hostSeat;
-    const hostName = saved.game.seats.find(seat => seat.seat === hostSeat)?.playerName || document.querySelector('#player-name').value.trim() || 'Host';
-    openRoom(reopenSavedGame(saved.game, hostSeat, hostName), hostSeat);
-  };
-  document.querySelector('#new-game-button').onclick = () => { panel.hidden = true; };
-  document.querySelector('#discard-button').onclick = () => {
-    clearGameAutosave();
-    panel.hidden = true;
-  };
-}
-
-async function startHostedGame() {
-  const button = document.querySelector('#host-button');
-  button.disabled = true;
-  try {
-    if (typeof window.Peer !== 'function') throw new Error('PeerJS did not load. Reload the page and try again.');
-    const source = document.querySelector('#start-source').value;
-    const hostName = document.querySelector('#player-name').value.trim().slice(0, 24) || 'Host';
-    const loaded = await loadStartingMap(source);
-    if (source === 'game-file') {
-      const hostSeat = loaded.hostSeat === undefined ? 1 : loaded.hostSeat;
-      openRoom(reopenSavedGame(loaded, hostSeat, hostName), hostSeat);
-    } else {
-      openRoom(addSeat(createGame(loaded, createRoomCode()), 1, hostName, createSeatToken()));
-    }
-  } catch (error) {
-    showToast(error.message);
-    updateStatus('error', error.message);
-  } finally {
-    button.disabled = false;
-  }
 }
 
 function startClient(asSpectator = false) {
@@ -598,53 +410,22 @@ function currentGameText({ keepTokens = false } = {}) {
   return serializeGame({ ...hostNetwork.getState(), hostSeat: hostNetwork.getHostSeat() }, { keepTokens });
 }
 
-async function attachAutosaveFile(handle) {
-  autosaver.setMirror(() => writeFileAutosave(handle, currentGameText()));
-  const button = document.querySelector('#file-autosave');
-  button.textContent = `Autosaving to ${handle.name}`;
-  button.dataset.attached = 'true';
-  autosaver.schedule();
-}
-
-async function setUpFileAutosave() {
-  const button = document.querySelector('#file-autosave');
-  button.hidden = !supportsFileAutosave() || role !== 'host';
-  if (button.hidden) return;
-  const stored = await readStoredAutosaveHandle();
-  if (stored && await hasWritePermission(stored).catch(() => false)) await attachAutosaveFile(stored);
-  else if (stored) button.textContent = `Reconnect autosave file (${stored.name})`;
-  button.onclick = async () => {
-    try {
-      const reuse = stored && button.dataset.attached !== 'true' && await hasWritePermission(stored, true).catch(() => false);
-      const handle = reuse ? stored : await pickAutosaveFile(`${gameState.map.name.trim().replace(/[^a-z0-9_-]+/gi, '-') || 'battletech-game'}.btgame.json`);
-      await attachAutosaveFile(handle);
-      showToast(`Autosaving to ${handle.name}.`);
-    } catch (error) {
-      if (error.name !== 'AbortError') showToast(`Could not use that file: ${error.message}`);
-    }
-  };
-}
-
 function saveGame() {
   if (role !== 'host' || !gameState) return;
-  const text = currentGameText();
-  const filename = `${gameState.map.name.trim().replace(/[^a-z0-9_-]+/gi, '-') || 'battletech-game'}.btgame.json`;
-  downloadText(filename, text);
+  downloadText(gameFileName(gameState), currentGameText());
   showToast('Game save downloaded.');
 }
 
 function leaveGame() {
   tools.clearAll();
   autosaver.flush();
-  autosaver.setMirror(null);
-  document.querySelector('#file-autosave').hidden = true;
-  delete document.querySelector('#file-autosave').dataset.attached;
+  resetFileAutosave(autosaver, document.querySelector('#file-autosave'));
   hostNetwork?.close();
   clientNetwork?.close();
   hostNetwork = null;
   clientNetwork = null;
   gameState = null;
-  cursor = null;
+  keyboard.reset();
   role = '';
   localSeat = null;
   seatChoices = [];
@@ -653,7 +434,7 @@ function leaveGame() {
   lobby.hidden = false;
   updateStatus('closed', 'Choose host, join, or spectate');
   updateBanner();
-  showResumeOffer();
+  offerResume();
 }
 
 window.addEventListener('beforeunload', event => {
@@ -663,49 +444,19 @@ window.addEventListener('beforeunload', event => {
   event.returnValue = '';
 });
 
-document.querySelector('#host-button').addEventListener('click', startHostedGame);
+document.querySelector('#host-button').addEventListener('click', () => startHostedGame({
+  openRoom,
+  onError: error => {
+    showToast(error.message);
+    updateStatus('error', error.message);
+  },
+}));
 document.querySelector('#join-button').addEventListener('click', () => startClient());
 document.querySelector('#spectate-button').addEventListener('click', () => startClient(true));
 document.querySelector('#save-game').addEventListener('click', saveGame);
 document.querySelector('#share-tool').addEventListener('change', event => tools.setShared(event.target.checked));
-document.querySelector('#panel-toggle').addEventListener('click', event => {
-  const panel = document.querySelector('#side-panel');
-  panel.hidden = !panel.hidden;
-  event.target.setAttribute('aria-expanded', String(!panel.hidden));
-  event.target.textContent = panel.hidden ? 'Show panel' : 'Hide panel';
-  document.querySelector('.board-layout').classList.toggle('panel-hidden', panel.hidden);
-});
 document.querySelector('#leave-game').addEventListener('click', leaveGame);
-document.querySelector('#copy-link').addEventListener('click', async () => {
-  const code = gameState?.roomCode;
-  if (!code) return;
-  const link = `${location.origin}${location.pathname}#${code}`;
-  try {
-    await navigator.clipboard.writeText(link);
-    showToast('Join link copied.');
-  } catch {
-    window.prompt('Copy this join link:', link);
-  }
-});
 climateSelect.addEventListener('change', () => applyAction({ type: 'climateSet', climate: climateSelect.value }));
-document.querySelector('#patterns-toggle').addEventListener('change', event => board.togglePatterns(event.target.checked));
-document.querySelector('#start-source').addEventListener('change', event => {
-  document.querySelector('#host-map-file-row').hidden = event.target.value !== 'map-file';
-  document.querySelector('#host-game-file-row').hidden = event.target.value !== 'game-file';
-});
-for (const button of document.querySelectorAll('.toolbar [data-tool]')) {
-  button.addEventListener('click', () => {
-    if (button.dataset.tool === 'add-piece') beginPlacement('piece');
-    else if (button.dataset.tool === 'add-marker') beginPlacement('marker');
-    else {
-      placement = null;
-      pendingKind = null;
-      boardTool = button.dataset.tool;
-      if (isMeasuringTool()) tools.select(boardTool); else tools.stop();
-      updateToolButtons();
-    }
-  });
-}
 document.addEventListener('keydown', event => {
   if (event.target.matches('input, textarea, select') || event.ctrlKey || event.metaKey || event.altKey) return;
   const key = event.key.toLowerCase();
@@ -716,15 +467,24 @@ document.addEventListener('keydown', event => {
   }
 });
 document.querySelector('#clear-tool').addEventListener('click', () => {
-  placement = null;
-  pendingKind = null;
-  boardTool = 'select';
-  tools.stop();
+  toolbar.reset();
   selectedId = null;
   closePopup();
-  updateToolButtons();
   board.setEntities({ selectedId, previews: [] });
 });
+const keyboard = createBoardKeyboard({
+  canvas,
+  board,
+  getState: () => gameState,
+  itemAt,
+  selectItemAt,
+  wantsTap: () => toolbar.hasPlacement() || toolbar.isMeasuring(),
+  tapHex,
+  getSelectedId: () => selectedId,
+  applyAction,
+  toast: showToast,
+});
+wireShellControls({ board, getRoomCode: () => gameState?.roomCode, toast: showToast });
 attachGameInput();
 
 const linkedRoom = location.hash.slice(1).toUpperCase();
@@ -732,5 +492,5 @@ if (/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{5}$/.test(linkedRoom)) {
   document.querySelector('#room-code').value = linkedRoom;
   document.querySelector('.lobby-grid').classList.add('link-arrival');
 }
-showResumeOffer();
+offerResume();
 if (window.matchMedia('(max-width: 760px)').matches) document.querySelector('#panel-toggle').click();

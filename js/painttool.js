@@ -88,3 +88,23 @@ export function createPaintTool({ controls, getMap, onChange, notify }) {
     },
   };
 }
+
+export function cloneMap(map) {
+  return { ...map, hexes: new Map([...map.hexes].map(([key, value]) => [key, { ...value }])) };
+}
+
+function terrainValue(hex) {
+  return hex ? { t: hex.t, e: hex.e, bh: hex.bh, cf: hex.cf } : { t: 'clear', e: 0 };
+}
+
+// One batch per stroke: the hexes that differ between the live map and the scratch map the stroke painted on.
+export function terrainChanges(live, scratch) {
+  const changes = [];
+  for (const key of new Set([...live.hexes.keys(), ...scratch.hexes.keys()])) {
+    const after = terrainValue(scratch.hexes.get(key));
+    if (JSON.stringify(terrainValue(live.hexes.get(key))) === JSON.stringify(after)) continue;
+    const [c, r] = key.split(',').map(Number);
+    changes.push({ c, r, ...after });
+  }
+  return changes;
+}

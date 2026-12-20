@@ -31,3 +31,9 @@ export function contrastColor(hexColor) {
   const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
   return luminance > 0.42 ? '#101820' : '#ffffff';
 }
+
+// A piece with everything the renderer needs: seat colour, facing vector, TMM square and a readable label colour.
+export function drawablePiece(piece) {
+  const color = seatColor(piece.seat);
+  return { ...piece, color, vector: facingVector(piece.facing), square: movementSquare(piece.mode, piece.tmm), textColor: contrastColor(color) };
+}

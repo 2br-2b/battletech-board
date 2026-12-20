@@ -14,6 +14,8 @@ Dates are 2026. Newest first.
 - Added: optional autosave to a file you pick (Chromium browsers; File System Access API), alongside the existing localStorage autosave (#25).
 - Added: shared 3D dice roller (d6 and 2d6). The host generates the numbers, every player sees the same animated result, and the roller's name and seat colour are logged. Respects reduced motion (#24).
 - Changed: downloaded and file-autosaved game saves no longer contain seat tokens or player names; seats load free and players reclaim them. The browser's own autosave still keeps tokens (#18).
+- Changed: `main-game.js` split below 500 lines (`toolbar.js`, `boardkeys.js`, `dragghost.js`, `fileautosave.js`, `shellcontrols.js`; lobby and resume flow in `lobby.js`). No behaviour change (#15).
+- Added: unit tests for storage, paint tool and tool controller (#22).
 - Fixed: downloaded game saves now record the host's seat, like autosaves.
 - Fixed: corkboard theme text contrast.
 - Changed: GitHub Actions bumped to current major versions (#20).
