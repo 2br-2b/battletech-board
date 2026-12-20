@@ -1,4 +1,12 @@
 /* One block per theme; edit freely. Panels read as surface-on-bg, so keep those two apart. */
+[data-theme="cockpit"] {
+  color-scheme: dark;
+  --font: system-ui, sans-serif; --heading-font: Oxanium, system-ui, sans-serif; --heading-style: normal;
+  --bg: #1a1d20; --surface: #2a2f34; --surface2: #3a4047; --border: #0b0c0d;
+  --accent: #ffcc00; --accent-dim: #8a6f00; --accent-bright: #ffdc4d; --on-accent: #161000;
+  --text: #e8eaec; --text-dim: #a8b0b8; --danger: #ff8f85; --warn: #ffcc00;
+  --radius: 5px; --bw: 2px; --shadow: 0 8px 14px #0008;
+}
 :root,[data-theme="mossy"] {
   color-scheme: dark;
   --font: system-ui, sans-serif; --heading-font: system-ui, sans-serif; --heading-style: normal;

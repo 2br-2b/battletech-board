@@ -5,6 +5,7 @@ export const THEMES = Object.freeze([
   { id: 'mossy', label: 'Mossy green', scheme: 'dark' },
   { id: 'deepblue', label: 'Deep blue', scheme: 'dark' },
   { id: 'whiteruled', label: 'White, ruled', scheme: 'light' },
+  { id: 'cockpit', label: 'Mech cockpit', scheme: 'dark' },
   { id: 'industrial', label: 'Industrial', scheme: 'dark' },
   { id: 'cyber', label: 'Cyber', scheme: 'dark' },
   { id: 'materialDark', label: 'Material Dark', scheme: 'dark' },

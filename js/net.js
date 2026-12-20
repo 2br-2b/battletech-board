@@ -220,7 +220,7 @@ export function createHostNetwork(initialState, callbacks = {}) {
   // After a closed tab the signalling server may hold the old id for a while, so retry before giving up the room code.
   function openPeer() {
     peer = new window.Peer(`btbrd-${initialState.roomCode}`, PEER_OPTIONS);
-    peer.on('open', () => status(callbacks.onStatus, 'connected', `Host room ${state.roomCode}`));
+    peer.on('open', () => status(callbacks.onStatus, 'connected', 'Hosting'));
     peer.on('error', error => {
       if (error.type === 'unavailable-id') {
         peer.destroy();
