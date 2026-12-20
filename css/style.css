@@ -184,3 +184,11 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 @media (prefers-reduced-motion: reduce) {
   button { transition: none; }
 }
+/* A tall board leaves spare width on wide windows, so the side columns take it instead of leaving empty bands. */
+@media (min-width: 1500px) {
+  :root { --page-max: 2200px; }
+  .board-layout { grid-template-columns: 240px minmax(0, 1fr) minmax(280px, 420px); }
+  .board-layout.panel-hidden { grid-template-columns: 240px minmax(0, 1fr); }
+  .side-panel { font-size: 1.05rem; }
+  .editor-shell { grid-template-columns: 360px minmax(0, 1fr); }
+}

@@ -10,6 +10,7 @@ Dates are 2026. Newest first.
 - Fixed: dragging someone else's piece shows a toast; clients see the roster as offline while reconnecting (#16).
 - Added: other players' drag ghosts follow the pointer; `DESIGN.md` now says messages use `type` (#12, #14).
 - Added: keyboard route on the board (arrow keys move a cursor, Enter selects or places, M moves the selected item), cursor read-out and seat list announced to screen readers, popup focus moves in and returns to the board (#17).
+- Changed: on windows 1500px and wider the page cap rises to 2200px and the side panels widen, so a tall board no longer sits in empty bands (#29).
 - Fixed: corkboard theme text contrast.
 - Changed: GitHub Actions bumped to current major versions (#20).
 
