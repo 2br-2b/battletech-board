@@ -1,3 +1,4 @@
+import { isValidDiceCount, rollValues } from './dice.js';
 import { PEER_OPTIONS, ROOM_ALPHABET, SEAT_COLORS } from './config.js';
 import { parseGameText, reduceGame, serializeGame } from './state.js';
 import { isInsideMap } from './hex.js';
@@ -5,6 +6,7 @@ import { isValidSharedTool } from './tools.js';
 
 const MAX_MESSAGE_BYTES = 256 * 1024;
 const MAX_MESSAGES_PER_SECOND = 60;
+const ROLL_COOLDOWN_MS = 700;
 const ROOM_RECLAIM_MS = 15000;
 const ROOM_RECLAIM_RETRY_MS = 1500;
 // The host pings every 5 s, so silence this long means the host is gone even if the channel never reported a close.
@@ -144,6 +146,19 @@ export function createHostNetwork(initialState, callbacks = {}) {
     publishState();
   }
 
+  let rollCounter = 0;
+  // The host picks the numbers so nobody can forge a roll; one cooldown per connection stops spamming.
+  function handleRoll(details, count, seat) {
+    if (!isValidDiceCount(count)) return;
+    const now = Date.now();
+    if (details && now - (details.lastRollAt ?? 0) < ROLL_COOLDOWN_MS) return;
+    if (details) details.lastRollAt = now;
+    const row = seat ? state.seats.find(item => item.seat === seat) : null;
+    const roll = { id: `${now}-${rollCounter += 1}`, seat: seat ?? null, name: row?.playerName || (seat ? `Seat ${seat}` : 'Spectator'), values: rollValues(count) };
+    broadcast({ type: 'roll', roll });
+    callbacks.onRoll?.(roll);
+  }
+
   function handleDrag(connection, details, message) {
     const item = [...state.pieces, ...state.markers].find(value => value.id === message.id);
     if (!item || item.seat !== details.seat || !isInsideMap({ col: message.c, row: message.r }, state.map.width, state.map.height)) return;
@@ -187,6 +202,7 @@ export function createHostNetwork(initialState, callbacks = {}) {
           break;
         case 'request': handleAction(connection, details, message.action); break;
         case 'drag': handleDrag(connection, details, message); break;
+        case 'rollRequest': handleRoll(details, message.dice, details.seat); break;
         case 'toolShare': handleShare(connection, details, message.overlay ?? {}); break;
         case 'toolClear':
           callbacks.onToolClear?.(details.seat, connection);
@@ -240,6 +256,7 @@ export function createHostNetwork(initialState, callbacks = {}) {
   return {
     getState: () => state,
     getHostSeat: () => hostSeat,
+    roll(count) { handleRoll(null, count, hostSeat); },
     setOnState(callback) { onState = callback; },
     apply(action) {
       state = reduceGame(state, action, { host: true, seat: hostSeat });
@@ -381,6 +398,7 @@ export function createClientNetwork(roomCode, name, callbacks = {}) {
           send({ type: 'resync' });
         }
       } else if (message.type === 'drag') callbacks.onDrag?.(message.drag);
+      else if (message.type === 'roll') callbacks.onRoll?.(message.roll);
       else if (message.type === 'toolShare') callbacks.onToolShare?.(message.overlay);
       else if (message.type === 'toolClear') callbacks.onToolClear?.(message.seat);
       else if (message.type === 'seatReleased') {
@@ -446,6 +464,7 @@ export function createClientNetwork(roomCode, name, callbacks = {}) {
       if (role !== 'seat') throw new Error('Choose a seat before making changes.');
       send({ type: 'request', action });
     },
+    requestRoll(dice) { send({ type: 'rollRequest', dice }); },
     shareTool(overlay) { send({ type: 'toolShare', overlay }); },
     clearTool() { send({ type: 'toolClear' }); },
     sendDrag(drag) { send({ type: 'drag', ...drag }); },

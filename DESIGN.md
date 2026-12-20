@@ -15,7 +15,7 @@ A browser-based virtual gameboard for **classic BattleTech** (hex map, mechs as 
 
 ### Non-goals (do NOT build)
 
-Mech variant/stat databases, movement point calculation, firing/to-hit calculation, heat tracking, damage tracking, undo, dice roller, chat, fog of war, custom token images, reloading a different map mid-game, user accounts, any server we have to run.
+Mech variant/stat databases, movement point calculation, firing/to-hit calculation, heat tracking, damage tracking, undo, chat, fog of war, custom token images, reloading a different map mid-game, user accounts, any server we have to run.
 
 ---
 

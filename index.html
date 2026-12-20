@@ -107,6 +107,11 @@
         <aside id="side-panel" class="side-panel" aria-label="Players and legend">
           <section><h2>Players</h2><div id="seats" aria-live="polite"></div></section>
           <section><h2>Tool results</h2><label class="checkbox-label"><input id="share-tool" type="checkbox"> Share with everyone</label><div id="tool-results" aria-live="polite"></div></section>
+          <section aria-labelledby="dice-heading"><h2 id="dice-heading">Dice</h2>
+            <div class="button-row"><button type="button" data-dice="1">Roll d6</button><button type="button" data-dice="2">Roll 2d6</button></div>
+            <div id="dice-stage" class="dice-stage" aria-hidden="true"></div>
+            <ul id="dice-log" class="dice-log" aria-live="polite"></ul>
+          </section>
           <section><h2>Legend</h2><div id="legend"></div></section>
         </aside>
       </div>

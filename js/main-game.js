@@ -11,6 +11,7 @@ import { closePopup, openItemPopup, renderSeatPicker, renderSeats, showToast } f
 import { GAME_STORAGE_KEY, clearGameAutosave, createAutosaver, downloadText, hasWritePermission, pickAutosaveFile, readGameAutosave, readStoredAutosaveHandle, supportsFileAutosave, writeFileAutosave } from './storage.js';
 import { NEUTRAL_TOOL_COLOR, createToolController } from './toolcontroller.js';
 import { createPaintTool, getBrushControls } from './painttool.js';
+import { createDiceRoller } from './dice.js';
 import { createClientNetwork, createHostNetwork, createRoomCode } from './net.js';
 
 const DRAG_SEND_INTERVAL_MS = 50;
@@ -44,6 +45,15 @@ const tools = createToolController({
   getColor: () => (localSeat !== null && (role === 'host' || role === 'seat') ? seatColor(localSeat) : NEUTRAL_TOOL_COLOR),
   onShare: overlay => (role === 'host' ? hostNetwork.setTool(overlay) : clientNetwork?.shareTool(overlay)),
   onClear: () => (role === 'host' ? hostNetwork?.clearTool() : clientNetwork?.clearTool()),
+});
+const dice = createDiceRoller({
+  stage: document.querySelector('#dice-stage'),
+  log: document.querySelector('#dice-log'),
+  onRoll: count => {
+    if (role === 'host') hostNetwork.roll(count);
+    else if (clientNetwork) clientNetwork.requestRoll(count);
+    else showToast('Join a room to roll dice.');
+  },
 });
 let gameState = null;
 let hostNetwork = null;
@@ -419,9 +429,18 @@ function updateStatus(kind, message) {
   statusText.textContent = message;
 }
 
+// A client could send anything in a roll message, so only well-formed dice are shown.
+function showRoll(roll) {
+  const valid = roll && Array.isArray(roll.values) && roll.values.length >= 1 && roll.values.length <= 2
+    && roll.values.every(value => Number.isInteger(value) && value >= 1 && value <= 6) && typeof roll.name === 'string';
+  if (!valid) return;
+  dice.show({ name: roll.name.slice(0, 24), values: roll.values }, Number.isInteger(roll.seat) ? seatColor(roll.seat) : null);
+}
+
 function liveCallbacks() {
   return {
     onDrag: drag => showRemoteDrag({ id: drag.id, c: drag.c, r: drag.r, x: drag.x, y: drag.y }),
+    onRoll: showRoll,
     onToolShare: overlay => tools.setRemote(overlay, overlay.seat ? seatColor(overlay.seat) : NEUTRAL_TOOL_COLOR),
     onToolClear: seat => tools.clearRemote(seat),
   };

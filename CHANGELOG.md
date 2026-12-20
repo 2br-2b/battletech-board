@@ -12,6 +12,7 @@ Dates are 2026. Newest first.
 - Added: keyboard route on the board (arrow keys move a cursor, Enter selects or places, M moves the selected item), cursor read-out and seat list announced to screen readers, popup focus moves in and returns to the board (#17).
 - Changed: on windows 1500px and wider the page cap rises to 2200px and the side panels widen, so a tall board no longer sits in empty bands (#29).
 - Added: optional autosave to a file you pick (Chromium browsers; File System Access API), alongside the existing localStorage autosave (#25).
+- Added: shared 3D dice roller (d6 and 2d6). The host generates the numbers, every player sees the same animated result, and the roller's name and seat colour are logged. Respects reduced motion (#24).
 - Fixed: downloaded game saves now record the host's seat, like autosaves.
 - Fixed: corkboard theme text contrast.
 - Changed: GitHub Actions bumped to current major versions (#20).
